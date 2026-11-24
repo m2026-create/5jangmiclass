@@ -1,0 +1,8 @@
+{
+  "name": "chungami-reasoning-coach",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 추론 탐정 코치 충암이 - 국어 5-2 나 5단원 추론하며 읽어요 (212~225쪽)",
+  "engines": { "node": ">=18" }
+}

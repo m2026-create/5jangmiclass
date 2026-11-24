@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>충암이 선생님 대시보드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%8D%3C/text%3E%3C/svg%3E" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background-color: #EEF7F2; background-image: radial-gradient(#C7E8D6 1px, transparent 1px); background-size: 22px 22px;
+      color: #1F2937; -webkit-tap-highlight-color: transparent; }
+    .font-display { font-family: "Jua", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+    .scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .scroll::-webkit-scrollbar-thumb { background: #A7F3D0; border-radius: 9999px; }
+    @keyframes popIn { 0% { opacity: 0; transform: translateY(8px) scale(.98); } 100% { opacity: 1; transform: none; } }
+    .pop { animation: popIn .22s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes dot { 0%,80%,100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-5px); opacity: 1; } }
+    .tdot:nth-child(1) { animation: dot 1.1s infinite 0s; } .tdot:nth-child(2) { animation: dot 1.1s infinite .15s; } .tdot:nth-child(3) { animation: dot 1.1s infinite .3s; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-5px); } }
+    .shake { animation: shake .35s ease-in-out; }
+    .sent-btn.sel { border-color: #10B981; background: #ECFDF5; box-shadow: 0 0 0 2px rgba(16,185,129,.18); }
+    .sent-btn.right { border-color: #059669; background: #D1FAE5; }
+    .sent-btn.neutral { border-color: #0EA5E9; background: #E0F2FE; }
+    .sent-btn.wrong { border-color: #F43F5E; background: #FFF1F2; }
+    .num-badge { min-width: 1.9rem; height: 1.9rem; }
+    textarea { -webkit-appearance: none; }
+    #print-area { display: none; }
+    @media print {
+      body { background: #fff !important; }
+      body > *:not(#print-area) { display: none !important; }
+      #print-area { display: block !important; }
+      .print-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+      .slip { border: 1.5px dashed #059669; border-radius: 4mm; padding: 4mm; text-align: center; break-inside: avoid; font-family: "Noto Sans KR", sans-serif; }
+      .slip-t { font-size: 10pt; color: #047857; font-weight: 800; }
+      .slip-n { font-size: 26pt; font-weight: 900; color: #14532D; margin: 1mm 0; }
+      .slip-c { font-size: 14pt; } .slip-c b { font-size: 20pt; letter-spacing: .3em; }
+      .slip-u { font-size: 7.5pt; color: #374151; margin-top: 1mm; word-break: break-all; }
+      .slip-s { font-size: 7.5pt; color: #6B7280; }
+    }
+  </style>
+</head>
+<body class="antialiased overflow-x-hidden">
+  <canvas id="confetti" class="pointer-events-none fixed inset-0 z-[80] hidden"></canvas>
+
+  <!-- ============================== 1. 선생님 로그인 ============================== -->
+  <div id="v-landing" class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md pop">
+      <div class="text-center mb-6">
+        <div id="land-mascot" class="mx-auto w-24 h-24 bg-paper rounded-full flex items-center justify-center shadow-xl border-4 border-amber-400 mb-3"></div>
+        <span class="inline-block bg-amber-500 text-white text-xs sm:text-sm font-extrabold px-4 py-1.5 rounded-full mb-2">교사 전용</span>
+        <h1 class="font-display text-3xl sm:text-4xl text-forest">충암이 선생님 대시보드</h1>
+      </div>
+      <div class="bg-paper rounded-3xl border-4 border-amber-400 shadow-xl overflow-hidden">
+        <form id="f-teacher" class="p-6 space-y-4" autocomplete="off">
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-[13px] text-amber-950 space-y-1.5 leading-relaxed">
+            <div>• 학생별 미션·단서·힌트·수료증을 <strong>실시간</strong>으로 보기</div>
+            <div>• <strong>학생 계정</strong>(번호 + 4자리 코드) 만들기 · 로그인 카드 인쇄</div>
+            <div>• <strong>패들릿</strong> 연결 · 수료 내용 자동 올리기 설정</div>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-amber-950 mb-1" for="in-pin">선생님 비밀번호</label>
+            <input id="in-pin" type="password" placeholder="비밀번호" class="w-full px-4 py-3 rounded-2xl border-2 border-amber-200 bg-white focus:outline-none focus:border-amber-500 text-base font-extrabold tracking-widest" />
+          </div>
+          <p id="pin-err" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></p>
+          <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display text-xl shadow-lg active:scale-[.99] transition">🔓 대시보드 열기</button>
+        </form>
+      </div>
+      <div class="mt-5 flex justify-center"><span id="badge-mode" class="px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 text-emerald-900 text-xs font-bold shadow-sm">⏳ 연결 확인 중…</span></div>
+    </div>
+  </div>
+
+  <!-- ============================== 3. 선생님 대시보드 ============================== -->
+  <div id="v-teacher" class="hidden h-[100dvh] flex flex-col">
+    <header class="shrink-0 bg-forest text-white shadow-lg border-b-4 border-emerald-400 px-3 sm:px-5 py-2.5">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div id="t-mascot" class="w-10 h-10 rounded-2xl bg-emerald-100 border-2 border-emerald-300 flex items-center justify-center"></div>
+          <div>
+            <div class="text-[11px] font-bold text-emerald-300">국어 5-2 나 5단원 · 충암이 실시간 대시보드</div>
+            <h1 class="font-display text-lg sm:text-2xl leading-tight">선생님 대시보드</h1>
+          </div>
+          <div id="t-unit-tabs" class="inline-flex bg-emerald-900/90 p-1 rounded-2xl border border-emerald-700 gap-1"></div>
+          <span id="t-sync" class="px-3 py-1.5 rounded-xl bg-emerald-900 border border-emerald-700 text-emerald-200 text-xs font-extrabold">📡 연결 중</span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="t-btn-mock" type="button" class="hidden px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold">✨ 가상 학생 체험</button>
+          <button id="t-btn-settings" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">📌 패들릿 연결 · 설정</button>
+          <button id="t-btn-lock" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold">🔒 잠그기</button>
+        </div>
+      </div>
+      <div class="max-w-[1600px] mx-auto mt-2 pt-2 border-t border-emerald-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex bg-emerald-900/90 p-1 rounded-2xl border border-emerald-700 gap-1">
+          <button type="button" data-tview="monitor" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">📺 실시간 보기</button>
+          <button type="button" data-tview="board" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">📌 미션별 답안 모아보기</button>
+          <button type="button" data-tview="accounts" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">👥 학생 계정</button>
+        </div>
+        <div id="t-kpi" class="flex items-center gap-2 text-xs font-bold flex-wrap"></div>
+      </div>
+    </header>
+
+    <main id="t-monitor" class="flex-1 min-h-0 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
+      <section class="lg:col-span-4 flex flex-col min-h-0 bg-white rounded-3xl border-2 border-emerald-200 shadow-lg overflow-hidden">
+        <div id="t-filters" class="shrink-0 p-3 bg-emerald-50 border-b border-emerald-100 flex items-center gap-1 flex-wrap"></div>
+        <div id="t-list" class="flex-1 overflow-y-auto scroll p-2.5 space-y-1.5"></div>
+      </section>
+      <section class="lg:col-span-8 flex flex-col min-h-0 bg-white rounded-3xl border-2 border-emerald-300 shadow-lg overflow-hidden">
+        <div id="t-spot-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <div class="text-6xl mb-3">🔍</div>
+          <h3 class="font-display text-2xl sm:text-3xl text-forest">교실 화면에 띄울 학생을 기다리고 있어요</h3>
+          <p class="text-sm text-gray-600 mt-2 max-w-lg leading-relaxed">학생이 로그인하면 이곳에 실시간으로 나타나요. 계정은 [👥 학생 계정]에서 만들어요. 왼쪽 목록에서 학생을 누르면 채팅과 답안을 크게 볼 수 있어요.</p>
+        </div>
+        <div id="t-spot" class="hidden flex-1 flex flex-col min-h-0">
+          <div class="shrink-0 bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="t-spot-name" class="font-display text-xl sm:text-2xl">1번 탐정</h2>
+              <div id="t-spot-pills" class="flex items-center gap-1.5 flex-wrap"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div id="t-font" class="flex items-center bg-emerald-900/90 border border-emerald-600 rounded-xl p-0.5 text-xs font-extrabold"></div>
+              <button id="t-prev" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">◀ 이전</button>
+              <button id="t-next" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">다음 ▶</button>
+            </div>
+          </div>
+          <div class="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 overflow-hidden">
+            <div id="t-spot-chat" class="xl:col-span-7 overflow-y-auto scroll p-4 space-y-4 bg-gradient-to-b from-emerald-50/30 to-white border-b xl:border-b-0 xl:border-r border-emerald-200"></div>
+            <div id="t-spot-note" class="xl:col-span-5 overflow-y-auto scroll p-4 bg-paper space-y-3"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <main id="t-board" class="hidden flex-1 min-h-0 overflow-y-auto scroll p-4 sm:p-6">
+      <div class="max-w-[1600px] mx-auto space-y-4">
+        <div id="t-board-tabs" class="flex flex-wrap items-center gap-2"></div>
+        <p id="t-board-q" class="font-display text-xl sm:text-2xl text-forest"></p>
+        <div id="t-board-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      </div>
+    </main>
+
+    <main id="t-accounts" class="hidden flex-1 min-h-0 overflow-y-auto scroll p-4 sm:p-6">
+      <div class="max-w-[1400px] mx-auto space-y-4">
+        <div class="bg-white rounded-3xl border-2 border-sky-200 p-5 space-y-3 shadow">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="font-display text-2xl text-sky-950">👥 학생 계정 만들기</h3>
+            <span id="acc-count" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">0 / 28명</span>
+          </div>
+          <p class="text-xs sm:text-sm text-gray-600">번호마다 <strong>4자리 코드</strong>를 자동으로 만들어요. 이미 있는 번호는 그대로 둬요. 만든 뒤 <strong>로그인 카드</strong>를 인쇄해 나눠 주세요.</p>
+          <div class="flex flex-wrap items-center gap-2 text-sm font-bold">
+            <input id="acc-from" type="number" min="1" value="1" class="w-20 px-3 py-2 rounded-xl border-2 border-sky-200 text-center font-extrabold" /> <span>번부터</span>
+            <input id="acc-to" type="number" min="1" value="28" class="w-20 px-3 py-2 rounded-xl border-2 border-sky-200 text-center font-extrabold" /> <span>번까지</span>
+            <button id="btn-acc-create" type="button" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold">✨ 계정 만들기</button>
+            <button id="btn-acc-show" type="button" class="px-4 py-2.5 rounded-xl bg-white border-2 border-sky-300 text-sky-900 font-extrabold">👁️ 코드 보이기/숨기기</button>
+            <button id="btn-acc-print" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">🖨️ 로그인 카드 인쇄</button>
+          </div>
+          <p class="text-xs text-sky-900 font-semibold">🔗 학생 접속 주소: <strong id="stu-url" class="break-all"></strong> <span class="text-gray-500">(학생 화면에는 선생님 메뉴가 없어요)</span></p>
+        </div>
+        <div id="acc-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============================== 모달: 패들릿 연결 · 설정 ============================== -->
+  <div id="m-settings" class="hidden fixed inset-0 z-[60] bg-emerald-950/75 p-3 sm:p-5 flex items-center justify-center overflow-y-auto">
+    <div class="w-full max-w-2xl bg-paper rounded-3xl border-4 border-emerald-500 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] my-auto pop">
+      <div class="shrink-0 bg-forest text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-display text-2xl">📌 패들릿 연결 · 설정</h3>
+        <button type="button" data-close="m-settings" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-sm font-extrabold">✕ 닫기</button>
+      </div>
+      <div class="flex-1 overflow-y-auto scroll p-5 space-y-5">
+        <div class="bg-white rounded-2xl border-2 border-fuchsia-200 p-4 space-y-3">
+          <div class="text-sm font-extrabold text-fuchsia-950">1. 📌 우리 반 패들릿 주소 <span class="text-rose-600">(필수)</span></div>
+          <p class="text-xs text-gray-600">학생이 수료한 뒤 <strong>[내용 복사하고 패들릿 열기]</strong>를 누르면 미션 내용이 복사되고 이 패들릿이 열려요. 학생은 ＋를 눌러 붙여넣기만 하면 돼요.</p>
+          <input id="set-padlet" type="url" placeholder="https://padlet.com/…" class="w-full px-4 py-2.5 rounded-xl border-2 border-fuchsia-200 text-sm focus:border-fuchsia-500 focus:outline-none" />
+        </div>
+        <div id="padlet-auto-box" class="bg-white rounded-2xl border-2 border-violet-200 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-sm font-extrabold text-violet-950">2. ⚡ 자동 올리기 <span class="font-semibold text-gray-500">(선택 · 유료 패들릿 계정 필요)</span></div>
+            <span id="padlet-auto-state" class="px-2.5 py-1 rounded-full bg-violet-100 text-violet-900 text-[11px] font-extrabold">자동 올리기 꺼짐</span>
+          </div>
+          <p class="text-xs text-gray-600 leading-relaxed">연결하면 학생이 <strong>[패들릿에 바로 올리기]</strong> 한 번으로 미션 1~3 답과 추론 비법이 글로 올라가요(학생 1명당 3번까지).<br>
+            ① 패들릿 보드에서 <strong>… → 개발자(Developer)</strong> → <strong>Generate</strong>로 API 키 만들기 ② 보드 ID는 주소를 넣으면 자동으로 채워져요. 안 맞으면 개발자 화면의 <strong>Copy cURL</strong> 안 <code>boards/</code> 뒤 글자를 넣어요.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="set-key" type="password" autocomplete="off" placeholder="패들릿 API 키 (선택)" class="px-4 py-2.5 rounded-xl border-2 border-violet-200 text-sm font-mono focus:border-violet-500 focus:outline-none" />
+            <input id="set-board" type="text" autocomplete="off" placeholder="보드 ID" class="px-4 py-2.5 rounded-xl border-2 border-violet-200 text-sm font-mono focus:border-violet-500 focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-test-padlet" type="button" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-extrabold">🔌 저장하고 연결 테스트</button>
+            <button id="btn-off-padlet" type="button" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold">자동 올리기 끄기</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-save-padlet" type="button" class="flex-1 py-3 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-extrabold">💾 패들릿 설정 저장</button>
+        </div>
+        <p id="padlet-msg" class="hidden"></p>
+        <div class="bg-white rounded-2xl border-2 border-rose-200 p-4 space-y-2.5">
+          <div class="text-sm font-extrabold text-rose-900">3. 🗑️ 활동 기록 비우기</div>
+          <p class="text-xs text-gray-600">계정(번호·코드)은 그대로 두고, 모든 학생의 미션·채팅·수료증 기록만 지워요. 리허설 뒤 본 수업 전에 쓰면 좋아요.</p>
+          <button id="btn-clear-all" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">모든 활동 기록 비우기</button>
+        </div>
+        <div id="set-local-pin" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-4 space-y-2.5">
+          <div class="text-sm font-extrabold text-indigo-950">4. 🔐 체험 모드 비밀번호 바꾸기</div>
+          <p class="text-xs text-gray-600">체험 모드(이 기기 안에서만 저장)의 비밀번호예요. 실제 배포에서는 Vercel 환경 변수 <code>TEACHER_PIN</code>을 씁니다.</p>
+          <div class="flex flex-wrap gap-2">
+            <input id="set-newpin" type="password" placeholder="새 비밀번호(4자 이상)" class="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl border-2 border-indigo-200 text-sm focus:outline-none focus:border-indigo-500" />
+            <button id="btn-newpin" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">변경</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 확인 모달 -->
+  <div id="m-confirm" class="hidden fixed inset-0 z-[75] bg-black/55 p-4 flex items-center justify-center">
+    <div class="w-full max-w-sm bg-white rounded-3xl border-2 border-emerald-300 shadow-2xl p-6 text-center pop">
+      <div id="cf-icon" class="text-4xl mb-2">⚠️</div>
+      <h3 id="cf-title" class="font-display text-2xl text-gray-900">확인해 주세요</h3>
+      <p id="cf-msg" class="text-sm text-gray-600 mt-1.5 leading-relaxed"></p>
+      <div class="mt-5 grid grid-cols-2 gap-2.5">
+        <button id="cf-cancel" type="button" class="py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm">취소</button>
+        <button id="cf-ok" type="button" class="py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 수료증 사진 모달 (다운로드가 안 되는 기기용) -->
+
+  <div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] opacity-0 transition-all duration-300 bg-gray-900/95 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-full shadow-2xl max-w-[92vw] text-center"></div>
+  <div id="print-area"></div>
+
+  <script src="content.js"></script>
+  <script src="common.js"></script>
+  <script src="teacher.js"></script>
+</body>
+</html>
