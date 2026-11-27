@@ -90,20 +90,58 @@ window.CG = (function () {
     } finally { clearTimeout(timer); }
   }
 
+  // 교실 모드 설정(config.js). 학생 코드는 CLASS_KEY와 번호로 계산되어 어느 기기에서나 똑같아요.
+  const CFG = Object.assign({ CLASS_NAME: "5학년", CLASS_KEY: "chungam-class", TEACHER_PIN: "3030", PADLET_URL: "", STUDENT_NUMBERS: "1-28" }, window.CHUNGAM_CONFIG || {});
+  // "1-14, 31-44" → [1..14, 31..44]
+  function parseNumbers(spec) {
+    const set = new Set();
+    String(spec || "").split(/[,\s]+/).filter(Boolean).forEach((part) => {
+      const m = part.match(/^(\d+)(?:[-~](\d+))?$/);
+      if (!m) return;
+      const a = Number(m[1]), b = Number(m[2] || m[1]);
+      for (let n = Math.min(a, b); n <= Math.max(a, b) && n <= 99; n++) if (n >= 1) set.add(n);
+    });
+    const list = Array.from(set).sort((x, y) => x - y);
+    return list.length ? list : Array.from({ length: 28 }, (_, i) => i + 1);
+  }
+  const NUMBERS = parseNumbers(CFG.STUDENT_NUMBERS);
+  // 화면에 보여 줄 번호 설명: "1~14번, 31~44번"
+  function numbersLabel() {
+    const out = []; let s = NUMBERS[0], p = NUMBERS[0];
+    for (let i = 1; i <= NUMBERS.length; i++) {
+      const n = NUMBERS[i];
+      if (n === p + 1) { p = n; continue; }
+      out.push(s === p ? `${s}번` : `${s}~${p}번`); s = p = n;
+    }
+    return out.join(", ");
+  }
+  function codeFor(n) {
+    let h = 0x811c9dc5;
+    const str = String(CFG.CLASS_KEY) + ":" + n;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return String(1000 + (h % 9000));
+  }
+  const PADLET_KEY = "chungam_v2_padlet";
+  function localPadlet() { return ls.get(PADLET_KEY, "") || CFG.PADLET_URL || ""; }
+
   function readLocal() {
-    try { const d = JSON.parse(ls.get(LOCAL_DB, "{}")); if (d && typeof d === "object") return Object.assign({ accounts: {}, config: {}, pin: "3030" }, d); } catch (_) {}
-    return { accounts: {}, config: {}, pin: "3030" };
+    try { const d = JSON.parse(ls.get(LOCAL_DB, "{}")); if (d && typeof d === "object") return Object.assign({ accounts: {}, config: {}, pin: "" }, d); } catch (_) {}
+    return { accounts: {}, config: {}, pin: "" };
   }
   function writeLocal(d) { ls.set(LOCAL_DB, JSON.stringify(d)); try { chan && chan.postMessage({ type: "changed" }); } catch (_) {} }
 
   const randCode = () => String(Math.floor(Math.random() * 9000) + 1000);
 
   const Store = {
-    mode: "local", ai: false, max: 28,
+    mode: "local", ai: false, numbers: NUMBERS,
+    get max() { return NUMBERS.length; },
+    isValid(n) { return NUMBERS.includes(Number(n)); },
     async detect() {
+      this.reason = "no_api";
       try {
         const r = await api("/api/db", { op: "ping" });
-        if (r.ok && r.data && r.data.db) { this.mode = "server"; this.ai = Boolean(r.data.ai); this.max = r.data.maxStudents || 28; return; }
+        if (r.ok && r.data && r.data.db) { this.mode = "server"; this.ai = Boolean(r.data.ai); this.reason = ""; return; }
+        if (r.ok && r.data && r.data.ok) this.reason = "no_db";
       } catch (_) {}
       this.mode = "local"; this.ai = false;
     },
@@ -114,24 +152,20 @@ window.CG = (function () {
         if (r.ok) return { ok: true, progress: r.data.progress || {} };
         return { ok: false, error: (r.data && r.data.error) || "server", left: r.data && r.data.left, wait: r.data && r.data.wait };
       }
-      const d = readLocal();
-      const a = d.accounts[n];
-      if (!a) return { ok: false, error: "no_account" };
-      if (a.code !== code) return { ok: false, error: "wrong_code" };
-      return { ok: true, progress: a.progress || {} };
+      if (!this.isValid(n) || code !== codeFor(n)) return { ok: false, error: "wrong_code" };
+      const a = readLocal().accounts[n];
+      return { ok: true, progress: (a && a.progress) || {} };
     },
     async save(n, code, progress) {
       if (this.mode === "server") return (await api("/api/db", { op: "save", number: n, code, progress })).ok;
       const d = readLocal();
-      if (!d.accounts[n]) return false;
-      d.accounts[n].progress = progress; d.accounts[n].updated_at = now();
+      d.accounts[n] = { code: codeFor(n), progress, updated_at: now() };
       writeLocal(d);
       return true;
     },
     async config() {
       if (this.mode === "server") { const r = await api("/api/db", { op: "config" }); return r.ok ? r.data : {}; }
-      const d = readLocal();
-      return { padletUrl: d.config.padletUrl || "", padletAuto: false };
+      return { padletUrl: localPadlet(), padletAuto: false };
     },
     async postPadlet(n, code, tab, subject, body) {
       if (this.mode !== "server") return { ok: false, error: "local" };
@@ -144,7 +178,7 @@ window.CG = (function () {
         const r = await api("/api/db", { op: "t_verify", pin });
         return r.ok ? { ok: true } : { ok: false, error: (r.data && r.data.error) || "server" };
       }
-      return { ok: pin === readLocal().pin, error: "bad_pin" };
+      return { ok: pin === (readLocal().pin || String(CFG.TEACHER_PIN)), error: "bad_pin" };
     },
     async tList(pin) {
       if (this.mode === "server") {
@@ -153,13 +187,14 @@ window.CG = (function () {
         return r.data;
       }
       const d = readLocal();
-      const students = Object.keys(d.accounts).map((k) => ({ number: Number(k), code: d.accounts[k].code, progress: d.accounts[k].progress || {}, updated_at: d.accounts[k].updated_at || 0 })).sort((a, b) => a.number - b.number);
-      return { students, padletUrl: d.config.padletUrl || "", padletBoardId: "", padletKeySet: false };
+      const students = Object.keys(d.accounts).filter((k) => d.accounts[k].updated_at).map((k) => ({ number: Number(k), code: codeFor(Number(k)), progress: d.accounts[k].progress || {}, updated_at: d.accounts[k].updated_at || 0 })).sort((a, b) => a.number - b.number);
+      const accounts = NUMBERS.map((n) => ({ number: n, code: codeFor(n), updated_at: (d.accounts[n] && d.accounts[n].updated_at) || 0 }));
+      return { students, accounts, padletUrl: localPadlet(), padletBoardId: "", padletKeySet: false };
     },
     async tCreate(pin, from, to) {
-      if (this.mode === "server") { const r = await api("/api/db", { op: "t_create_accounts", pin, from, to }); return r.ok ? r.data : { ok: false }; }
+      if (this.mode === "server") { const r = await api("/api/db", { op: "t_create_accounts", pin, numbers: NUMBERS.filter((n) => n >= from && n <= to) }); return r.ok ? r.data : { ok: false }; }
       const d = readLocal(); const created = [];
-      for (let n = from; n <= to; n++) if (!d.accounts[n]) { d.accounts[n] = { code: randCode(), progress: {}, updated_at: 0 }; created.push(n); }
+      for (const n of NUMBERS) if (n >= from && n <= to && !d.accounts[n]) { d.accounts[n] = { code: randCode(), progress: {}, updated_at: 0 }; created.push(n); }
       writeLocal(d); return { ok: true, created };
     },
     async tSetCode(pin, n, code) {
@@ -176,7 +211,7 @@ window.CG = (function () {
     },
     async tSetPadlet(pin, cfg) {
       if (this.mode === "server") { const r = await api("/api/db", Object.assign({ op: "t_set_padlet", pin }, cfg)); return { ok: r.ok, error: r.data && r.data.error }; }
-      const d = readLocal(); d.config.padletUrl = cfg.padletUrl || ""; writeLocal(d); return { ok: true };
+      ls.set(PADLET_KEY, cfg.padletUrl || ""); return { ok: true };
     },
     async tTestPadlet(pin) {
       if (this.mode !== "server") return { ok: false, error: "local" };
@@ -254,9 +289,20 @@ window.CG = (function () {
     if (ok) ok.addEventListener("click", () => { const f = pendingConfirm; $("m-confirm").classList.add("hidden"); pendingConfirm = null; if (typeof f === "function") f(); });
   }
 
-  function modeBadge() {
-    return Store.mode === "server" ? (Store.ai ? "☁️ 실시간 서버 + 🟢 AI 코치 연결됨" : "☁️ 실시간 서버 연결됨 (AI는 기본 엔진)") : "🟡 체험 모드: 이 기기 안에서만 저장돼요";
+  // 배포된 주소인데 서버(Supabase)에 연결되지 않은 경우: 기록이 기기마다 따로 저장되는 위험한 상태
+  function deployedButLocal() { // 배포된 주소에서 서버 없이 도는 '교실 모드'인가
+    const h = location.hostname;
+    return Store.mode === "local" && location.protocol.startsWith("http") && !/^(localhost|127\.|192\.168\.|10\.)/.test(h) && !/claude|claudeusercontent/.test(h);
+  }
+  function serverProblem() {
+    return Store.reason === "no_db"
+      ? "Vercel 환경 변수 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY가 없어요. 넣은 뒤 Deployments → Redeploy를 눌러 주세요."
+      : "서버(api 폴더)가 배포되지 않았어요. GitHub에 api 폴더가 폴더째 올라갔는지 확인하고 다시 배포해 주세요.";
   }
 
-  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, bindCommon, modeBadge };
+  function modeBadge() {
+    return Store.mode === "server" ? (Store.ai ? "☁️ 실시간 서버 + 🟢 AI 코치 연결됨" : "☁️ 실시간 서버 연결됨 (기본 엔진)") : "🟢 교실 모드: 바로 사용 · 기록은 각 기기에 저장";
+  }
+
+  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, codeFor, PADLET_KEY, NUMBERS, numbersLabel };
 })();

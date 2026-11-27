@@ -103,6 +103,9 @@
       </div>
     </header>
 
+    <div id="t-warn" class="hidden shrink-0 bg-amber-100 border-b-2 border-amber-300 text-amber-950 px-4 py-2.5 text-xs sm:text-sm font-bold">
+      <div class="max-w-[1600px] mx-auto">🟢 <strong>교실 모드</strong>로 동작 중이에요. 학생 로그인·힌트·단서 확인·수료증·패들릿은 모두 바로 쓸 수 있고, 학생 기록은 <strong>각자의 디벗</strong>에 저장돼요. 이 대시보드의 [실시간 보기]에는 <u>이 컴퓨터에서 한 활동만</u> 보여요. 모든 학생을 실시간으로 보려면 README의 Supabase 연결을 하면 돼요.</div>
+    </div>
     <main id="t-monitor" class="flex-1 min-h-0 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
       <section class="lg:col-span-4 flex flex-col min-h-0 bg-white rounded-3xl border-2 border-emerald-200 shadow-lg overflow-hidden">
         <div id="t-filters" class="shrink-0 p-3 bg-emerald-50 border-b border-emerald-100 flex items-center gap-1 flex-wrap"></div>
@@ -146,11 +149,12 @@
       <div class="max-w-[1400px] mx-auto space-y-4">
         <div class="bg-white rounded-3xl border-2 border-sky-200 p-5 space-y-3 shadow">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h3 class="font-display text-2xl text-sky-950">👥 학생 계정 만들기</h3>
+            <h3 id="acc-title" class="font-display text-2xl text-sky-950">👥 학생 계정 만들기</h3>
             <span id="acc-count" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">0 / 28명</span>
           </div>
-          <p class="text-xs sm:text-sm text-gray-600">번호마다 <strong>4자리 코드</strong>를 자동으로 만들어요. 이미 있는 번호는 그대로 둬요. 만든 뒤 <strong>로그인 카드</strong>를 인쇄해 나눠 주세요.</p>
-          <div class="flex flex-wrap items-center gap-2 text-sm font-bold">
+          <p id="acc-local-note" class="hidden text-xs sm:text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-semibold">🟢 <strong>교실 모드</strong>: 학생 번호(<code>config.js</code>의 STUDENT_NUMBERS)마다 코드가 이미 정해져 있어요(<code>config.js</code>의 CLASS_KEY로 계산). 어느 디벗에서나 같은 코드로 로그인돼요. 아래 카드를 인쇄해 나눠 주세요.</p>
+          <p id="acc-server-note" class="text-xs sm:text-sm text-gray-600">번호마다 <strong>4자리 코드</strong>를 자동으로 만들어요. 이미 있는 번호는 그대로 둬요. 만든 뒤 <strong>로그인 카드</strong>를 인쇄해 나눠 주세요.</p>
+          <div id="acc-create-row" class="flex flex-wrap items-center gap-2 text-sm font-bold">
             <input id="acc-from" type="number" min="1" value="1" class="w-20 px-3 py-2 rounded-xl border-2 border-sky-200 text-center font-extrabold" /> <span>번부터</span>
             <input id="acc-to" type="number" min="1" value="28" class="w-20 px-3 py-2 rounded-xl border-2 border-sky-200 text-center font-extrabold" /> <span>번까지</span>
             <button id="btn-acc-create" type="button" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold">✨ 계정 만들기</button>
@@ -158,6 +162,18 @@
             <button id="btn-acc-print" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">🖨️ 로그인 카드 인쇄</button>
           </div>
           <p class="text-xs text-sky-900 font-semibold">🔗 학생 접속 주소: <strong id="stu-url" class="break-all"></strong> <span class="text-gray-500">(학생 화면에는 선생님 메뉴가 없어요)</span></p>
+        </div>
+        <div class="bg-white rounded-3xl border-2 border-emerald-300 p-5 shadow flex flex-col sm:flex-row items-center gap-5">
+          <div id="join-qr" class="w-48 h-48 shrink-0 rounded-2xl border-2 border-emerald-200 bg-white flex items-center justify-center p-2 text-xs text-gray-400 text-center"></div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <h3 class="font-display text-2xl text-forest">📱 디벗으로 바로 접속하기</h3>
+            <p class="text-xs sm:text-sm text-gray-700 leading-relaxed">이 QR을 전자칠판에 크게 띄우면, 학생이 디벗 카메라로 찍어 바로 학생 화면으로 들어가요. <strong>패들릿 주소를 저장한 뒤 이 QR로 접속하면</strong> 패들릿도 디벗에 자동으로 연결돼요.</p>
+            <input id="join-url" readonly class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-xs font-mono text-gray-700" />
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-join-copy" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">📋 주소 복사</button>
+              <button id="btn-join-big" type="button" class="px-4 py-2 rounded-xl bg-white border-2 border-emerald-300 text-emerald-900 text-xs font-extrabold">🔍 QR 크게 보기</button>
+            </div>
+          </div>
         </div>
         <div id="acc-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
       </div>
@@ -232,6 +248,15 @@
   <div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] opacity-0 transition-all duration-300 bg-gray-900/95 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-full shadow-2xl max-w-[92vw] text-center"></div>
   <div id="print-area"></div>
 
+  <div id="m-qr" class="hidden fixed inset-0 z-[70] bg-white p-6 flex flex-col items-center justify-center gap-4">
+    <h2 class="font-display text-4xl sm:text-5xl text-forest">📱 디벗 카메라로 찍어요!</h2>
+    <div id="big-qr" class="bg-white p-4 rounded-3xl border-4 border-emerald-500"></div>
+    <p id="big-qr-url" class="text-sm font-mono text-gray-600 break-all max-w-3xl text-center"></p>
+    <button type="button" data-close="m-qr" class="px-8 py-3 rounded-2xl bg-emerald-600 text-white font-extrabold text-lg">닫기</button>
+  </div>
+
+  <script src="qrcode.min.js"></script>
+  <script src="config.js"></script>
   <script src="content.js"></script>
   <script src="common.js"></script>
   <script src="teacher.js"></script>

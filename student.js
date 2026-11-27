@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   "use strict";
-  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge } = window.CG;
+  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS } = window.CG;
 
   const S = { number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
   const tab = () => S.prog.tabs[S.prog.tab];
@@ -39,13 +39,13 @@
     $("auth-err").classList.add("hidden");
     const n = parseInt($("in-num").value, 10);
     const code = $("in-code").value.trim();
-    if (!(n >= 1 && n <= Store.max)) return authError(`번호는 1~${Store.max} 사이로 써 주세요.`);
+    if (!Store.isValid(n)) return authError(`우리 반 번호는 ${numbersLabel()}이에요. 번호를 확인해 주세요.`);
     if (!/^\d{4}$/.test(code)) return authError("코드는 숫자 4자리로 써 주세요.");
     $("btn-auth").disabled = true;
     try {
       const r = await Store.login(n, code);
       if (!r.ok) {
-        const m = { no_account: `${n}번 계정이 아직 없어요. 선생님께 계정을 받아 주세요.`,
+        const m = { no_account: deployedButLocal() ? "서버에 연결되지 않아 계정을 찾을 수 없어요. 선생님께 이 화면을 보여 주세요. (" + serverProblem() + ")" : `${n}번 계정이 아직 없어요. 선생님께 계정을 받아 주세요.`,
           wrong_code: `코드가 맞지 않아요.${r.left != null ? ` (${r.left}번 더 틀리면 5분 동안 잠겨요)` : ""}`,
           locked: `여러 번 틀려서 잠시 잠겼어요. ${r.wait ? Math.ceil(r.wait / 60) + "분 뒤에" : "조금 뒤에"} 다시 해 보거나 선생님께 말씀드려요.` };
         return authError(m[r.error] || "로그인하지 못했어요. 잠시 뒤 다시 해 볼까요?");
@@ -700,11 +700,18 @@
   }
 
   async function init() {
+    // 선생님 QR로 들어오면 패들릿 주소를 이 디벗에 저장하고 주소창을 깔끔하게 정리
+    try {
+      const q = new URLSearchParams(location.search);
+      const pad = q.get("padlet");
+      if (pad && /^https:\/\/\S+$/i.test(pad)) { ls.set(PADLET_KEY, pad); }
+      if (q.has("padlet")) history.replaceState(null, "", location.pathname);
+    } catch (_) {}
     $("land-mascot").innerHTML = mascot("w-20 h-20");
     $("stu-mascot").innerHTML = mascot("w-9 h-9");
     bind();
     await Store.detect();
-    $("in-num").max = Store.max;
+    $("in-num").max = NUMBERS[NUMBERS.length - 1];
     $("badge-mode").textContent = modeBadge();
     try {
       const cred = JSON.parse(ss.get("chungam_v2_cred") || "null");

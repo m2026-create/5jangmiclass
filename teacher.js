@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   "use strict";
-  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, ls, ss, toast, confirmBox, mascot, chan, readLocal, writeLocal, randCode, Store, normalize, badge, bubble, bindCommon, modeBadge } = window.CG;
+  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, ls, ss, toast, confirmBox, mascot, chan, readLocal, writeLocal, randCode, Store, normalize, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, NUMBERS, numbersLabel } = window.CG;
 
   const S = { t: { pin: null, students: [], unit: ls.get("chungam_t_unit", "green"), view: "monitor", filter: "all", sel: null, font: "large", board: 1, timer: null, lastCount: -1, padlet: "", boardId: "", keySet: false, showCodes: false } };
   function show(view) { ["v-landing", "v-teacher"].forEach((v) => $(v).classList.toggle("hidden", v !== view)); if (view !== "v-teacher") stopPolling(); }
@@ -35,6 +35,14 @@
     $("set-local-pin").classList.toggle("hidden", Store.mode !== "local");
     $("padlet-auto-box").classList.toggle("opacity-50", Store.mode !== "server");
     $("stu-url").textContent = studentUrl();
+    const local = Store.mode === "local";
+    $("t-warn").classList.toggle("hidden", !deployedButLocal());
+    $("acc-create-row").classList.toggle("hidden", local);
+    $("acc-local-note").classList.toggle("hidden", !local);
+    $("acc-server-note").classList.toggle("hidden", local);
+    if (local) S.t.showCodes = true;
+    $("acc-title").textContent = local ? "👥 학생 로그인 코드" : "👥 학생 계정 만들기";
+    renderJoin();
     renderTeacherChrome();
     startPolling();
   }
@@ -49,8 +57,8 @@
   async function pollOnce() {
     try {
       const r = await Store.tList(S.t.pin);
-      S.t.students = r.students || []; S.t.padlet = r.padletUrl || ""; S.t.boardId = r.padletBoardId || ""; S.t.keySet = Boolean(r.padletKeySet);
-      $("t-sync").textContent = Store.mode === "server" ? `☁️ 실시간 (3초) · ${hhmm()}` : `📡 체험 모드 · ${hhmm()}`;
+      S.t.students = r.students || []; S.t.accounts = r.accounts || r.students || []; S.t.padlet = r.padletUrl || ""; S.t.boardId = r.padletBoardId || ""; S.t.keySet = Boolean(r.padletKeySet);
+      $("t-sync").textContent = Store.mode === "server" ? `☁️ 실시간 (3초) · ${hhmm()}` : `🟢 교실 모드 · ${hhmm()}`;
       renderTeacher();
     } catch (e) {
       $("t-sync").textContent = "⚠️ 연결이 잠시 끊겼어요";
@@ -116,6 +124,7 @@
     if (list.length && !list.some((r) => r.number === S.t.sel)) S.t.sel = list[0].number;
     renderSpot();
     renderBoard(sums);
+    renderJoin();
     if (S.t.view === "accounts") renderAccounts();
   }
 
@@ -174,9 +183,10 @@
   }
 
   function renderAccounts() {
-    const map = new Map(S.t.students.map((r) => [r.number, r]));
+    const map = new Map((S.t.accounts || S.t.students).map((r) => [r.number, r]));
+    const local = Store.mode === "local";
     $("acc-count").textContent = `${map.size} / ${Store.max}명`;
-    $("acc-grid").innerHTML = Array.from({ length: Store.max }, (_, i) => i + 1).map((n) => {
+    $("acc-grid").innerHTML = NUMBERS.map((n) => {
       const r = map.get(n);
       if (!r) return `<div class="rounded-2xl border-2 border-dashed border-gray-200 bg-white/60 p-3 text-center space-y-2">
           <div class="font-display text-2xl text-gray-300">${n}번</div>
@@ -186,7 +196,7 @@
       return `<div class="rounded-2xl border-2 ${used ? "border-emerald-300" : "border-sky-200"} bg-white p-3 text-center space-y-1.5">
           <div class="flex items-center justify-between"><span class="font-display text-2xl text-forest">${n}번</span><span class="text-[10px] font-extrabold ${used ? "text-emerald-700" : "text-gray-400"}">${used ? "● 접속함" : "○ 아직"}</span></div>
           <div class="font-mono text-2xl font-extrabold tracking-[.3em] text-sky-950 bg-sky-50 rounded-xl py-1">${code}</div>
-          <div class="grid grid-cols-2 gap-1">
+          <div class="${local ? "hidden" : "grid"} grid-cols-2 gap-1">
             <button type="button" data-acc-reset="${n}" class="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-extrabold">새 코드</button>
             <button type="button" data-acc-del="${n}" class="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-extrabold">지우기</button>
           </div></div>`;
@@ -195,7 +205,7 @@
 
   async function createAccounts() {
     const from = Math.max(1, parseInt($("acc-from").value, 10) || 1);
-    const to = Math.min(Store.max, parseInt($("acc-to").value, 10) || Store.max);
+    const to = parseInt($("acc-to").value, 10) || NUMBERS[NUMBERS.length - 1];
     if (from > to) { toast("번호 범위를 확인해 주세요.", "err"); return; }
     const r = await Store.tCreate(S.t.pin, from, to).catch(() => ({ ok: false }));
     if (!r || r.ok === false) { toast("계정을 만들지 못했어요.", "err"); return; }
@@ -205,11 +215,34 @@
   }
 
   function printCards() {
-    const list = S.t.students.filter((r) => r.code);
+    const list = (S.t.accounts || S.t.students).filter((r) => r.code);
     if (!list.length) { toast("먼저 계정을 만들어 주세요.", "err"); return; }
     const url = studentUrl();
     $("print-area").innerHTML = `<div class="print-grid">${list.map((r) => `<div class="slip"><div class="slip-t">🔍 충암이 로그인 카드</div><div class="slip-n">${r.number}번</div><div class="slip-c">코드 <b>${esc(r.code)}</b></div><div class="slip-u">${esc(url)}</div><div class="slip-s">코드는 나만 알고 있어요!</div></div>`).join("")}</div>`;
     try { window.print(); } catch (_) { toast("인쇄 창을 열지 못했어요.", "err"); }
+  }
+
+  function joinUrl() {
+    const base = studentUrl();
+    if (Store.mode === "local" && S.t.padlet && S.t.padlet !== CFG.PADLET_URL) return base + "?padlet=" + encodeURIComponent(S.t.padlet);
+    return base;
+  }
+
+  function qrInto(el, text, size) {
+    el.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+      try { new QRCode(el, { text, width: size, height: size, colorDark: "#14532D", colorLight: "#FFFFFF", correctLevel: QRCode.CorrectLevel.M }); return; } catch (_) {}
+    }
+    el.textContent = "QR을 만들지 못했어요. 주소를 복사해 알려 주세요.";
+  }
+
+  let lastJoin = "";
+  function renderJoin() {
+    const u = joinUrl();
+    if (u === lastJoin) return;
+    lastJoin = u;
+    $("join-url").value = u;
+    qrInto($("join-qr"), u, 176);
   }
 
   /* ---------------- 패들릿 연결 ---------------- */
@@ -247,7 +280,7 @@
     if (!r.ok) { padletMsg(r.error === "bad_board" ? "⚠️ 보드 ID 모양이 맞지 않아요." : "⚠️ 저장하지 못했어요.", false); return false; }
     await pollOnce();
     openSettings();
-    padletMsg("✅ 저장했어요! 학생 화면의 패들릿 버튼이 이 주소로 연결돼요.", true);
+    padletMsg(Store.mode === "local" ? "✅ 저장했어요! [👥 학생 계정]의 QR로 접속하면 디벗에도 이 패들릿이 연결돼요. (모든 디벗에 확실히 연결하려면 config.js의 PADLET_URL에도 적어 주세요)" : "✅ 저장했어요! 학생 화면의 패들릿 버튼이 이 주소로 연결돼요.", true);
     return true;
   }
 
@@ -276,9 +309,9 @@
         msgs: [{ s: "bot", t: TABS.green.welcome }, { s: "user", t: "녹색은 생명을 상징하니까 서로를 살리는 방법 같아요" }, { s: "bot", t: "👏 단서와 이어지는 멋진 추론이에요!" }] }),
       8: mk({ active: 2, m: { 1: g("서로 바꿀", "", "passed"), 2: g("보호", "", "partial"), 3: g("", "", "empty") }, clue: { 1: c([3, 8], "passed"), 2: c([], "empty"), 3: c([], "empty") }, hint: { 1: 1, 2: 1, 3: 0 },
         msgs: [{ s: "bot", t: TABS.green.welcome }, { s: "user", t: "힌트 주세요" }, { s: "bot", t: TABS.green.missions[1].hints[0] }] }),
-      15: mk({ active: 2, m: { 1: g("교환할", "", "passed"), 2: g("돈", "", "retry"), 3: g("", "", "empty") }, clue: { 1: c([3, 7, 1], "retry"), 2: c([], "empty"), 3: c([], "empty") }, hint: { 1: 2, 2: 3, 3: 0 },
+      33: mk({ active: 2, m: { 1: g("교환할", "", "passed"), 2: g("돈", "", "retry"), 3: g("", "", "empty") }, clue: { 1: c([3, 7, 1], "retry"), 2: c([], "empty"), 3: c([], "empty") }, hint: { 1: 2, 2: 3, 3: 0 },
         msgs: [{ s: "bot", t: TABS.green.welcome }, { s: "user", t: "모르겠어요" }, { s: "bot", t: TABS.green.missions[1].hints[2] }] }),
-      22: mk({ active: 1, m: { 1: g("", "", "empty"), 2: g("", "", "empty"), 3: g("", "", "empty") }, msgs: [{ s: "bot", t: TABS.green.welcome }] }),
+      40: mk({ active: 1, m: { 1: g("", "", "empty"), 2: g("", "", "empty"), 3: g("", "", "empty") }, msgs: [{ s: "bot", t: TABS.green.welcome }] }),
     };
     Object.keys(samples).forEach((n) => { d.accounts[n] = { code: randCode(), progress: samples[n], updated_at: now() }; });
     writeLocal(d);
@@ -311,6 +344,15 @@
     $("btn-save-padlet").addEventListener("click", () => savePadlet());
     $("btn-test-padlet").addEventListener("click", testPadlet);
     $("btn-off-padlet").addEventListener("click", () => { $("set-key").value = ""; savePadlet({ apiKey: "", boardId: "" }).then(() => { $("set-board").value = ""; }); });
+
+    // 접속 QR
+    $("btn-join-copy").addEventListener("click", () => {
+      const el = $("join-url"); el.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+      if (!ok && navigator.clipboard) navigator.clipboard.writeText(el.value).catch(() => {});
+      toast("📋 학생 접속 주소를 복사했어요!", "ok");
+    });
+    $("btn-join-big").addEventListener("click", () => { const u = joinUrl(); $("big-qr-url").textContent = u; qrInto($("big-qr"), u, Math.min(520, innerWidth - 80, innerHeight - 260)); $("m-qr").classList.remove("hidden"); });
 
     // 계정
     $("btn-acc-create").addEventListener("click", createAccounts);
@@ -353,7 +395,7 @@
     bind();
     await Store.detect();
     $("badge-mode").textContent = modeBadge();
-    $("acc-to").value = Store.max;
+    $("acc-to").value = NUMBERS[NUMBERS.length - 1];
     try {
       const pin = ss.get("chungam_v2_tpin");
       if (pin) { const r = await Store.tVerify(pin); if (r.ok) { S.t.pin = pin; return enterTeacher(); } }
