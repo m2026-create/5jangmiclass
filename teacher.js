@@ -37,11 +37,10 @@
     $("stu-url").textContent = studentUrl();
     const local = Store.mode === "local";
     $("t-warn").classList.toggle("hidden", !deployedButLocal());
-    $("acc-create-row").classList.toggle("hidden", local);
-    $("acc-local-note").classList.toggle("hidden", !local);
-    $("acc-server-note").classList.toggle("hidden", local);
-    if (local) S.t.showCodes = true;
-    $("acc-title").textContent = local ? "👥 학생 로그인 코드" : "👥 학생 계정 만들기";
+    $("acc-create-row").classList.add("hidden");
+    $("acc-local-note").classList.remove("hidden");
+    $("acc-server-note").classList.add("hidden");
+    $("acc-title").textContent = "📱 학생 접속";
     renderJoin();
     renderTeacherChrome();
     startPolling();
@@ -185,21 +184,18 @@
   function renderAccounts() {
     const map = new Map((S.t.accounts || S.t.students).map((r) => [r.number, r]));
     const local = Store.mode === "local";
-    $("acc-count").textContent = `${map.size} / ${Store.max}명`;
+    $("acc-count").textContent = `들어온 학생 ${(S.t.accounts || S.t.students).filter((r) => r.updated_at > 0).length} / ${Store.max}명`;
     $("acc-grid").innerHTML = NUMBERS.map((n) => {
       const r = map.get(n);
-      if (!r) return `<div class="rounded-2xl border-2 border-dashed border-gray-200 bg-white/60 p-3 text-center space-y-2">
+      if (!r) return `<div class="rounded-2xl border-2 border-gray-200 bg-white p-3 text-center">
+          <div class="font-display text-2xl text-gray-400">${n}번</div><div class="text-[11px] font-extrabold text-gray-400">○ 아직</div></div>`;
+      if (false) return `<div class="rounded-2xl border-2 border-dashed border-gray-200 bg-white/60 p-3 text-center space-y-2">
           <div class="font-display text-2xl text-gray-300">${n}번</div>
           <button type="button" data-acc-new="${n}" class="w-full py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold">＋ 만들기</button></div>`;
-      const code = r.code ? (S.t.showCodes ? esc(r.code) : "••••") : "(숨김)";
       const used = r.updated_at > 0;
-      return `<div class="rounded-2xl border-2 ${used ? "border-emerald-300" : "border-sky-200"} bg-white p-3 text-center space-y-1.5">
-          <div class="flex items-center justify-between"><span class="font-display text-2xl text-forest">${n}번</span><span class="text-[10px] font-extrabold ${used ? "text-emerald-700" : "text-gray-400"}">${used ? "● 접속함" : "○ 아직"}</span></div>
-          <div class="font-mono text-2xl font-extrabold tracking-[.3em] text-sky-950 bg-sky-50 rounded-xl py-1">${code}</div>
-          <div class="${local ? "hidden" : "grid"} grid-cols-2 gap-1">
-            <button type="button" data-acc-reset="${n}" class="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-extrabold">새 코드</button>
-            <button type="button" data-acc-del="${n}" class="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-extrabold">지우기</button>
-          </div></div>`;
+      return `<div class="rounded-2xl border-2 ${used ? "border-emerald-400 bg-emerald-50" : "border-gray-200 bg-white"} p-3 text-center">
+          <div class="font-display text-2xl ${used ? "text-forest" : "text-gray-400"}">${n}번</div>
+          <div class="text-[11px] font-extrabold ${used ? "text-emerald-700" : "text-gray-400"}">${used ? "● 들어옴" : "○ 아직"}</div></div>`;
     }).join("");
   }
 
@@ -280,7 +276,7 @@
     if (!r.ok) { padletMsg(r.error === "bad_board" ? "⚠️ 보드 ID 모양이 맞지 않아요." : "⚠️ 저장하지 못했어요.", false); return false; }
     await pollOnce();
     openSettings();
-    padletMsg(Store.mode === "local" ? "✅ 저장했어요! [👥 학생 계정]의 QR로 접속하면 디벗에도 이 패들릿이 연결돼요. (모든 디벗에 확실히 연결하려면 config.js의 PADLET_URL에도 적어 주세요)" : "✅ 저장했어요! 학생 화면의 패들릿 버튼이 이 주소로 연결돼요.", true);
+    padletMsg(Store.mode === "local" ? "✅ 저장했어요! [📱 학생 접속]의 QR로 접속하면 디벗에도 이 패들릿이 연결돼요. (모든 디벗에 확실히 연결하려면 config.js의 PADLET_URL에도 적어 주세요)" : "✅ 저장했어요! 학생 화면의 패들릿 버튼이 이 주소로 연결돼요.", true);
     return true;
   }
 

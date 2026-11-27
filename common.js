@@ -91,7 +91,8 @@ window.CG = (function () {
   }
 
   // 교실 모드 설정(config.js). 학생 코드는 CLASS_KEY와 번호로 계산되어 어느 기기에서나 똑같아요.
-  const CFG = Object.assign({ CLASS_NAME: "5학년", CLASS_KEY: "chungam-class", TEACHER_PIN: "3030", PADLET_URL: "", STUDENT_NUMBERS: "1-28" }, window.CHUNGAM_CONFIG || {});
+  const CFG = Object.assign({ CLASS_NAME: "5학년", CLASS_KEY: "chungam-class", TEACHER_PIN: "3030", PADLET_URL: "", STUDENT_NUMBERS: "1-14, 31-44" }, window.CHUNGAM_CONFIG || {});
+  const ENTRY_CODE = "0000"; // 계정 없이 번호만으로 들어가요. 서버 모드에서 쓰는 고정 값
   // "1-14, 31-44" → [1..14, 31..44]
   function parseNumbers(spec) {
     const set = new Set();
@@ -147,12 +148,13 @@ window.CG = (function () {
     },
     // ---------- 학생 ----------
     async login(n, code) {
+      code = ENTRY_CODE;
       if (this.mode === "server") {
         const r = await api("/api/db", { op: "login", number: n, code });
         if (r.ok) return { ok: true, progress: r.data.progress || {} };
         return { ok: false, error: (r.data && r.data.error) || "server", left: r.data && r.data.left, wait: r.data && r.data.wait };
       }
-      if (!this.isValid(n) || code !== codeFor(n)) return { ok: false, error: "wrong_code" };
+      if (!this.isValid(n)) return { ok: false, error: "bad_number" };
       const a = readLocal().accounts[n];
       return { ok: true, progress: (a && a.progress) || {} };
     },
@@ -304,5 +306,5 @@ window.CG = (function () {
     return Store.mode === "server" ? (Store.ai ? "☁️ 실시간 서버 + 🟢 AI 코치 연결됨" : "☁️ 실시간 서버 연결됨 (기본 엔진)") : "🟢 교실 모드: 바로 사용 · 기록은 각 기기에 저장";
   }
 
-  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, codeFor, PADLET_KEY, NUMBERS, numbersLabel };
+  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, codeFor, PADLET_KEY, NUMBERS, numbersLabel, ENTRY_CODE };
 })();

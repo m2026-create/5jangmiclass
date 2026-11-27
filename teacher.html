@@ -59,7 +59,7 @@
         <form id="f-teacher" class="p-6 space-y-4" autocomplete="off">
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-[13px] text-amber-950 space-y-1.5 leading-relaxed">
             <div>• 학생별 미션·단서·힌트·수료증을 <strong>실시간</strong>으로 보기</div>
-            <div>• <strong>학생 계정</strong>(번호 + 4자리 코드) 만들기 · 로그인 카드 인쇄</div>
+            <div>• 학생 <strong>접속 QR</strong> 띄우기 (학생은 번호만 쓰고 들어와요)</div>
             <div>• <strong>패들릿</strong> 연결 · 수료 내용 자동 올리기 설정</div>
           </div>
           <div>
@@ -97,7 +97,7 @@
         <div class="inline-flex bg-emerald-900/90 p-1 rounded-2xl border border-emerald-700 gap-1">
           <button type="button" data-tview="monitor" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">📺 실시간 보기</button>
           <button type="button" data-tview="board" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">📌 미션별 답안 모아보기</button>
-          <button type="button" data-tview="accounts" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">👥 학생 계정</button>
+          <button type="button" data-tview="accounts" class="tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold">📱 학생 접속</button>
         </div>
         <div id="t-kpi" class="flex items-center gap-2 text-xs font-bold flex-wrap"></div>
       </div>
@@ -115,7 +115,7 @@
         <div id="t-spot-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
           <div class="text-6xl mb-3">🔍</div>
           <h3 class="font-display text-2xl sm:text-3xl text-forest">교실 화면에 띄울 학생을 기다리고 있어요</h3>
-          <p class="text-sm text-gray-600 mt-2 max-w-lg leading-relaxed">학생이 로그인하면 이곳에 실시간으로 나타나요. 계정은 [👥 학생 계정]에서 만들어요. 왼쪽 목록에서 학생을 누르면 채팅과 답안을 크게 볼 수 있어요.</p>
+          <p class="text-sm text-gray-600 mt-2 max-w-lg leading-relaxed">학생이 로그인하면 이곳에 실시간으로 나타나요. 접속 QR은 [📱 학생 접속]에 있어요. 왼쪽 목록에서 학생을 누르면 채팅과 답안을 크게 볼 수 있어요.</p>
         </div>
         <div id="t-spot" class="hidden flex-1 flex flex-col min-h-0">
           <div class="shrink-0 bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -152,7 +152,7 @@
             <h3 id="acc-title" class="font-display text-2xl text-sky-950">👥 학생 계정 만들기</h3>
             <span id="acc-count" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">0 / 28명</span>
           </div>
-          <p id="acc-local-note" class="hidden text-xs sm:text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-semibold">🟢 <strong>교실 모드</strong>: 학생 번호(<code>config.js</code>의 STUDENT_NUMBERS)마다 코드가 이미 정해져 있어요(<code>config.js</code>의 CLASS_KEY로 계산). 어느 디벗에서나 같은 코드로 로그인돼요. 아래 카드를 인쇄해 나눠 주세요.</p>
+          <p id="acc-local-note" class="text-xs sm:text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-semibold">🙋 학생은 <strong>계정이나 코드 없이 자기 번호만 쓰고</strong> 바로 들어가요. 아래 QR을 띄우거나 주소를 알려 주세요. 같은 번호로 두 명이 들어가지 않도록 "꼭 내 번호로 들어가요"라고 안내해 주세요.</p>
           <p id="acc-server-note" class="text-xs sm:text-sm text-gray-600">번호마다 <strong>4자리 코드</strong>를 자동으로 만들어요. 이미 있는 번호는 그대로 둬요. 만든 뒤 <strong>로그인 카드</strong>를 인쇄해 나눠 주세요.</p>
           <div id="acc-create-row" class="flex flex-wrap items-center gap-2 text-sm font-bold">
             <input id="acc-from" type="number" min="1" value="1" class="w-20 px-3 py-2 rounded-xl border-2 border-sky-200 text-center font-extrabold" /> <span>번부터</span>
