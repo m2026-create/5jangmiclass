@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   "use strict";
-  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS, ENTRY_CODE } = window.CG;
+  const { fmt, TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS, ENTRY_CODE } = window.CG;
 
   const S = { coach: false, number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
   const tab = () => S.prog.tabs[S.prog.tab];
@@ -154,7 +154,22 @@
     msg.time = msg.time || hhmm();
     tab().msgs.push(msg);
     renderChat();
+    if (msg.ai) typeLast(msg.t);
     if (!opts || !opts.nosave) save();
+  }
+  // AI 코치의 대답은 실제로 쓰는 것처럼 한 글자씩 나타나요
+  function typeLast(text) {
+    const list = $("chat-list"), els = list.querySelectorAll("[data-msgtext]"), el = els[els.length - 1];
+    if (!el || !text) return;
+    clearInterval(S.typeTimer);
+    let i = 0; const step = Math.max(1, Math.ceil(text.length / 120));
+    el.innerHTML = "";
+    S.typeTimer = setInterval(() => {
+      i = Math.min(text.length, i + step);
+      el.innerHTML = fmt(text.slice(0, i)) + (i < text.length ? '<span style="opacity:.5">▍</span>' : "");
+      list.scrollTop = list.scrollHeight;
+      if (i >= text.length) clearInterval(S.typeTimer);
+    }, 16);
   }
 
   /* ---- 수첩 ---- */
@@ -223,23 +238,35 @@
           <textarea data-field="${n}:${f.key}" rows="2" placeholder="${esc(f.ph || "")}" class="w-full my-1 px-3 py-2 rounded-xl border-2 border-emerald-400 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200 font-bold text-emerald-950 text-sm sm:text-base resize-none">${val}</textarea>
           ${f.after ? `<span class="font-semibold">${esc(f.after)}</span>` : ""}</div>`;
       }).join("");
-      return `<div class="bg-white rounded-2xl border-2 ${on ? "border-emerald-500 shadow-md" : methodColor[md.method]} p-4 space-y-1">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
+      const done = mv.st === "passed" && t.clue[n].st === "passed";
+      const head = `<div class="flex items-center justify-between gap-2 flex-wrap">
           <button type="button" data-active="${n}" class="flex items-center gap-2 min-w-0 text-left">
-            <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-display text-sm flex items-center justify-center shrink-0">${n}</span>
+            <span class="w-7 h-7 rounded-full ${done ? "bg-lime-400 text-emerald-950" : "bg-emerald-600 text-white"} font-display text-sm flex items-center justify-center shrink-0">${done ? "✓" : n}</span>
             <span class="text-sm font-extrabold text-forest">미션 ${n} · ${esc(md.page)}</span>
             <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800">${esc(md.methodLabel)}</span>
           </button>
-          <div class="flex items-center gap-1">${badge(mv.st)}${badge(t.clue[n].st, "clue")}</div>
-        </div>
+          <div class="flex items-center gap-1">${on && !done ? '<span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[11px] font-extrabold">👉 지금 할 미션</span>' : ""}${badge(mv.st)}${badge(t.clue[n].st, "clue")}</div>
+        </div>`;
+      if (done) {
+        const ans = md.fields.map((f) => mv[f.key] ? `<div class="text-xs sm:text-sm text-emerald-950"><span class="font-semibold text-gray-500">${esc(f.label || f.before || "")}</span> <strong>${esc(mv[f.key])}</strong> ${f.after ? `<span class="text-gray-500">${esc(f.after)}</span>` : ""}</div>` : "").join("");
+        return `<div class="rounded-2xl border-2 border-emerald-200 p-3 space-y-1" style="background:#f0fdf4;opacity:.85">${head}
+          <p class="text-[11px] font-extrabold text-emerald-700">✅ 완료한 미션이에요 · 추론과 단서를 모두 확인받았어요</p>${ans}</div>`;
+      }
+      if (!on) {
+        return `<div class="bg-white rounded-2xl border-2 border-gray-200 p-3 space-y-2" style="opacity:.7">${head}
+          <p class="text-xs text-gray-600">❓ ${esc(md.question)}</p>
+          <button type="button" data-active="${n}" class="w-full py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-extrabold">이 미션 펼치기</button></div>`;
+      }
+      return `<div class="bg-white rounded-2xl border-2 border-emerald-500 shadow-md p-4 space-y-1" style="box-shadow:0 0 0 4px rgba(16,185,129,.18)">
+        ${head}
         <p class="text-xs sm:text-sm font-bold text-emerald-950 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-100 mt-1">❓ ${esc(md.question)}</p>
         ${fields}
         <div class="grid grid-cols-2 gap-2 pt-2">
-          <button type="button" data-goclue="${n}" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-950 text-xs sm:text-sm font-extrabold">📖 이 미션의 단서 찾기</button>
-          <button type="button" data-check="${n}" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs sm:text-sm font-extrabold shadow">✅ 충암이에게 확인받기</button>
+          <button type="button" data-goclue="${n}" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-950 text-xs sm:text-sm font-extrabold">📖 이 미션의 단서 찾기 ${t.clue[n].st === "passed" ? "✓" : ""}</button>
+          <button type="button" data-check="${n}" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs sm:text-sm font-extrabold shadow">${mv.st === "passed" ? "✅ 추론 통과 · 다시 확인" : "✅ 충암이에게 확인받기"}</button>
         </div>
       </div>`;
-    }).join("") + `<div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 px-4 py-3 text-xs sm:text-sm text-fuchsia-950 font-semibold leading-relaxed">🔓 미션 1·2·3의 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 <strong>비밀 임무</strong>가 열려요. 비밀 임무까지 마치면 수료증을 받아요!</div>`;
+    }).join("") + `<div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 px-4 py-3 text-xs sm:text-sm text-fuchsia-950 font-semibold leading-relaxed">🔓 미션 1·2의 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 <strong>비밀 임무</strong>가 열려요. 비밀 임무까지 마치면 수료증을 받아요!</div>`;
   }
 
   function cluesHtml() {
@@ -320,7 +347,8 @@
     const t = tab();
     if (t.active === n) return;
     t.active = n;
-    if (!quiet) pushMsg({ s: "note", t: `🧭 미션 ${n}로 이동 — ${mdef(n).question}` });
+    S.clueM[def().id] = n;
+    if (!quiet) pushMsg({ s: "note", t: `🧭 미션 ${n}${n === 3 ? "으로" : "로"} 이동 — ${mdef(n).question}` });
     renderChatHeader(); renderNote(); save();
   }
 
@@ -329,10 +357,18 @@
     return 3;
   }
 
-  function giveHint() {
+  async function giveHint() {
     const t = tab(), n = t.active, md = mdef(n);
+    if (S.busy) return;
     const lvl = Math.min(3, (t.hint[n] || 0) + 1);
     t.hint[n] = lvl;
+    readFields(n);
+    if (lvl <= 2 && coachReady()) {
+      S.busy = true; $("typing").classList.remove("hidden");
+      const d = await coachCall({ op: "hint", mission: n, level: lvl, draftA: t.m[n].a || "", draftB: t.m[n].b || "" });
+      $("typing").classList.add("hidden"); S.busy = false;
+      if (d && d.reply) { pushMsg({ s: "bot", ai: true, t: d.reply }); renderChatHeader(); if (innerWidth < 1024 && S.mob !== "chat") { S.mob = "chat"; renderMob(); } return; }
+    }
     const msg = { s: "bot", t: md.hints[lvl - 1] };
     if (lvl === 3) msg.ch = { m: n, items: md.choices, tried: [], done: null };
     pushMsg(msg);
@@ -401,14 +437,15 @@
     S.busy = true; $("btn-send").disabled = true; $("typing").classList.remove("hidden");
     let reply = null;
     if (coachReady()) {
-      const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
-      const d = await coachCall({ op: "chat", mission: tab().active, history });
-      if (d && d.reply) reply = { s: "bot", t: d.reply };
+      const t0 = tab(); readFields(t0.active);
+      const history = t0.msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
+      const d = await coachCall({ op: "chat", mission: t0.active, history, draftA: t0.m[t0.active].a || "", draftB: t0.m[t0.active].b || "" });
+      if (d && d.reply) reply = { s: "bot", ai: true, t: d.reply };
     } else if (Store.mode === "server" && Store.ai) {
       try {
         const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-12).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
         const r = await api("/api/chat", { number: S.number, code: S.code, tab: S.prog.tab, mission: tab().active, history });
-        if (r.ok && r.data && r.data.reply) reply = { s: "bot", t: r.data.reply };
+        if (r.ok && r.data && r.data.reply) reply = { s: "bot", ai: true, t: r.data.reply };
       } catch (_) { reply = null; }
     } else {
       await new Promise((res) => setTimeout(res, 350));
@@ -427,7 +464,7 @@
   //  · 대화 횟수 제한은 없어요
   const coachReady = () => S.coach && now() >= (S.coachPauseUntil || 0);
   async function coachCall(body, retry) {
-    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000);
     try {
       const r = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
       const data = await r.json().catch(() => ({}));
@@ -469,42 +506,42 @@
     if (md.fields.every((f) => !String(mv[f.key] || "").trim())) { toast("✏️ 먼저 미션 칸에 생각을 써 주세요!"); return; }
     if (S.busy) return;
     setActive(n, true);
-    let r = md.evaluate({ a: mv.a || "", b: mv.b || "" });
-    let aiNote = "";
-    if (r.st !== "passed" && coachReady()) {
+    // AI 코치가 연결되어 있으면 AI가 먼저 뜻으로 판단하고, 안 되면 화면 규칙으로 판단해요
+    let r = null, aiNote = "", viaAI = false;
+    if (coachReady()) {
       S.busy = true; $("typing").classList.remove("hidden");
       const j = await aiJudge(n, mv);
       $("typing").classList.add("hidden"); S.busy = false;
       if (j) {
-        aiNote = j.feedback || "";
-        if (j.verdict === "pass") r = { st: "passed" };
-        else if (j.verdict === "partial") r = { st: "partial", need: j.need || r.need, ai: true };
-        else r = { st: "retry", ai: true, bad: r.bad };
+        viaAI = true; aiNote = j.feedback || "";
+        r = j.verdict === "pass" ? { st: "passed" } : j.verdict === "partial" ? { st: "partial", need: j.need } : { st: "retry" };
       }
     }
+    if (!r) r = md.evaluate({ a: mv.a || "", b: mv.b || "" });
     mv.tries = (mv.tries || 0) + 1;
-    // 같은 미션에서 세 번째 확인부터는, 칸을 모두 채웠고 엉뚱한 답이 아니면 통과시켜 줘요(표현을 못 알아들은 경우 대비).
+    // AI가 없을 때만: 세 번째 확인부터, 칸을 모두 채웠고 엉뚱한 답이 아니면 통과(표현을 못 알아들은 경우 대비)
     const filled = md.fields.every((f) => String(mv[f.key] || "").replace(/\s/g, "").length >= 2);
     let soft = false;
-    if (r.st !== "passed" && !r.ai && !r.bad && mv.tries >= 3 && filled) { r = { st: "passed" }; soft = true; }
+    if (!viaAI && r.st !== "passed" && !r.bad && mv.tries >= 3 && filled) { r = { st: "passed" }; soft = true; }
     mv.st = r.st;
     mv.soft = soft || undefined;
+    const clueOk = t.clue[n].st === "passed";
     let msg;
     if (r.st === "passed") {
-      const clueOk = t.clue[n].st === "passed";
       const head = soft
         ? `🙆 **미션 ${n} 통과!** 충암이가 탐정님의 표현을 다 알아듣지 못했을 수도 있어요. 선생님께 한 번 보여 드리고, 이런 표현과도 견주어 봐요 → “${(md.models || [""])[0]}”`
-        : `✅ **미션 ${n} 추론 통과!** 단서와 이어지는 논리적인 추론이에요. 👏` + (aiNote ? `\n${aiNote}` : "");
-      msg = { s: "bot", hl: true, t: head + (clueOk ? "" : `\n이제 **[📖 단서 찾기]**에서 이 추론의 근거가 된 문장을 골라 확인받아요!`) };
-      if (!clueOk) msg.act = "clue";
+        : `✅ **미션 ${n} 추론 통과!**` + (aiNote ? `\n${aiNote}` : " 단서와 이어지는 논리적인 추론이에요. 👏");
+      msg = { s: "bot", hl: true, ai: viaAI, t: head + (clueOk ? "" : `\n\n📖 이제 **[교과서 단서 찾기]**에서 이 추론의 근거가 된 문장을 골라 확인받아요!`) };
+      if (!clueOk) { msg.act = "clue"; S.note = "clues"; S.clueM[def().id] = n; }
+    } else if (viaAI) {
+      msg = { s: "bot", ai: true, t: (r.st === "partial" ? "✨ " : "🤔 ") + aiNote + (r.st === "retry" ? `\n막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러요.` : ""), act: r.st === "retry" ? "hint" : undefined };
     } else if (r.st === "partial") {
-      if (aiNote) msg = { s: "bot", t: `✨ ${aiNote}` };
-      else if (r.need === "b" && md.fields[1] && md.fields[1].label) msg = { s: "bot", t: `✨ 추론은 좋아요! 그런데 **${md.fields[1].label}**도 적어야 해요.\n어떤 경험이나 지식이 떠올라서 그렇게 짐작했는지 아래 칸에 써 볼까요?` };
-      else if (r.need === "b") msg = { s: "bot", t: "✨ 좋아요! 이제 **왜냐하면** 칸에 그렇게 생각한 **까닭(단서나 지식)**도 써 볼까요?" };
-      else if (r.need === "a") msg = { s: "bot", t: "✨ 까닭은 잘 찾았어요! 첫 번째 칸의 **생각(누구 / 어떤 방법)**을 먼저 분명하게 써 볼까요?" };
+      if (r.need === "b" && md.fields[1] && md.fields[1].label) msg = { s: "bot", t: `✨ 추론은 좋아요! 그런데 **${md.fields[1].label}**도 적어야 해요.\n✏️ 예: “비상구 초록 표시를 보면 안심이 됐어요”처럼 녹색을 보았던 장면을 한 문장으로 써 봐요.` };
+      else if (r.need === "b") msg = { s: "bot", t: "✨ 좋아요! 이제 **왜냐하면** 칸에 그렇게 생각한 **까닭(단서나 지식)**도 써 볼까요?\n✏️ 예: “왜냐하면 떠났던 주민들이 ○○했기 때문이다.”" };
+      else if (r.need === "a") msg = { s: "bot", t: "✨ 까닭은 잘 찾았어요! 첫 번째 칸의 **생각(어떤 방법)**을 먼저 분명하게 써 볼까요?\n✏️ 예: “글쓴이는 녹색 화폐가 ○○한 방법이라고 생각한다.”" };
       else msg = { s: "bot", t: md.analogy.replace(/\{w\}/g, r.w || "") };
     } else {
-      msg = { s: "bot", t: (aiNote ? `🤔 ${aiNote}\n` : `🤔 조금 더 생각해 볼까요? 질문을 다시 읽고 단서를 살펴봐요.\n`) + `막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러요.`, act: "hint" };
+      msg = { s: "bot", t: `🤔 조금 더 생각해 볼까요? 질문을 다시 읽고 단서를 살펴봐요.\n막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러요.`, act: "hint" };
     }
     pushMsg(msg);
     afterProgress();
@@ -512,14 +549,16 @@
   }
 
   function afterProgress() {
-    const t = tab();
+    const t = tab(), cur = t.active;
+    const curDone = t.m[cur].st === "passed" && t.clue[cur].st === "passed";
     if (unlocked(t) && !t._unlockNoted && !t.cert) {
       t._unlockNoted = true;
       pushMsg({ s: "bot", hl: true, t: "🎉 미션 1·2의 추론과 단서를 모두 확인했어요!\n이제 **비밀 임무**가 열렸어요. 비밀 임무까지 마치면 **수료증**을 받아요! 🔓\n(미션 3·225쪽은 다음 활동에서 친구들과 함께 해요.)", act: "secret" });
+      S.note = "secret";
       confetti(2000);
-    } else {
+    } else if (curDone) {
       const nx = firstIncomplete(t);
-      if (t.m[t.active].st === "passed" && t.clue[t.active].st === "passed" && nx !== t.active) setActive(nx);
+      if (nx !== cur) { setActive(nx); S.note = "missions"; pushMsg({ s: "bot", t: `👏 미션 ${cur} 완료! 이제 **미션 ${nx}**에 도전해요.\n❓ ${mdef(nx).question}` }); }
     }
     renderUnitTabs(); renderChatHeader(); renderNote(); save();
   }
@@ -528,9 +567,10 @@
     document.querySelectorAll(`[data-field^="${n}:"]`).forEach((el) => { tab().m[n][el.dataset.field.split(":")[1]] = el.value.trim(); });
   }
 
-  function checkClues() {
+  async function checkClues() {
     const t = tab(), d = def(), m = S.clueM[d.id], md = mdef(m), cv = t.clue[m];
     if (!cv.sel.length) { toast("🖍️ 단서라고 생각하는 문장을 먼저 눌러 골라요!"); return; }
+    if (S.busy) return;
     const res = {};
     let right = 0, wrong = 0;
     cv.sel.forEach((n) => {
@@ -539,15 +579,31 @@
       else if ((md.clue.ok || []).includes(n)) { res[n] = { k: "neutral", why: md.clue.okWhy }; }
       else { res[n] = { k: "wrong", why: (md.clue.why && md.clue.why[s.about]) || "이 질문을 추론하는 단서로는 거리가 있어요." }; wrong++; }
     });
+    // 단서의 '종류'가 모두 갖추어졌는지도 엄격하게 봐요(예: 미션 1은 '돈이 부족함'과 '교환 방법' 둘 다)
+    const missing = (md.clue.groups || []).filter((g) => !cv.sel.some((n) => g.ids.includes(n)));
     cv.res = res;
-    cv.st = wrong ? "retry" : right >= md.clue.min ? "passed" : "more";
+    cv.st = wrong ? "retry" : right >= md.clue.min && !missing.length ? "passed" : "more";
     setActive(m, true);
-    const sel = cv.sel.slice().sort((a, b) => a - b).map((n) => CIRCLED[n]).join(" ");
-    pushMsg({ s: "user", t: `미션 ${m} 단서 확인: ${sel}` }, { nosave: true });
-    if (cv.st === "passed") pushMsg({ s: "bot", hl: true, t: `🖍️ **미션 ${m} 단서 확인 완료!** 핵심 단서를 정확하게 찾았어요.` + (t.m[m].st === "passed" ? "" : "\n이 단서를 이어서 **미션 노트**에 추론한 내용을 써 볼까요?") });
-    else if (cv.st === "more") pushMsg({ s: "bot", t: `👍 고른 문장은 단서가 맞아요! 핵심 단서를 **${md.clue.min}개 이상** 찾아야 해요. 하나 더 찾아볼까요?` });
-    else if (right >= md.clue.min) pushMsg({ s: "bot", t: `👍 핵심 단서는 잘 찾았어요! 빨간 ❌ 문장만 빼고 다시 **[단서 확인]**을 눌러 봐요.` });
-    else pushMsg({ s: "bot", t: `🔍 빨간 ❌ 문장은 이 질문의 단서가 아니에요. 문장 아래의 설명을 읽고 다시 골라 볼까요?` });
+    const sel = cv.sel.slice().sort((a, b) => a - b);
+    pushMsg({ s: "user", t: `미션 ${m} 단서 확인: ${sel.map((n) => CIRCLED[n]).join(" ")}` }, { nosave: true });
+    let base;
+    if (cv.st === "passed") base = `🖍️ **미션 ${m} 단서 확인 완료!** 핵심 단서를 정확하게 찾았어요.` + (t.m[m].st === "passed" ? "" : "\n이 단서를 이어서 **미션 노트**에 추론한 내용을 써 볼까요?");
+    else if (cv.st === "more" && missing.length) base = `👍 고른 단서는 맞아요! 그런데 **${missing.map((g) => g.label).join("**, **")}**을 알려 주는 문장도 찾아야 해요.`;
+    else if (cv.st === "more") base = `👍 고른 문장은 단서가 맞아요! 핵심 단서를 **${md.clue.min}개 이상** 찾아야 해요. 하나 더 찾아볼까요?`;
+    else if (right >= md.clue.min) base = `👍 핵심 단서는 잘 찾았어요! 빨간 ❌ 문장만 빼고 다시 **[단서 확인하기]**를 눌러 봐요.`;
+    else base = `🔍 빨간 ❌ 문장은 이 질문의 단서가 아니에요. 문장 아래의 설명을 읽고 다시 골라 볼까요?`;
+    if (cv.st === "passed" && t.m[m].st !== "passed") S.note = "missions";
+    pushMsg({ s: "bot", hl: cv.st === "passed", t: base });
+    renderNote();
+    // AI 코치가 고른 문장마다 왜 맞고 왜 아닌지 자세히 풀어 줘요(채점 결과는 바꾸지 않아요). 그다음 다음 미션으로 넘어가요.
+    if (coachReady()) {
+      const kind = (n) => (res[n].k === "right" ? "핵심 단서" : res[n].k === "neutral" ? "참고 문장(핵심 아님)" : "관계없음");
+      const result = (cv.st === "passed" ? "통과. " : "아직 통과 못 함. ") + sel.map((n) => `${n}번=${kind(n)}`).join(", ") + (missing.length ? `. 빠진 단서 종류: ${missing.map((g) => g.label).join(", ")}` : "") + (cv.st === "more" && !missing.length ? `. 핵심 단서가 ${md.clue.min}개 이상 필요함` : "");
+      S.busy = true; $("typing").classList.remove("hidden");
+      const dd = await coachCall({ op: "clue", mission: m, sel, result });
+      $("typing").classList.add("hidden"); S.busy = false;
+      if (dd && dd.reply) pushMsg({ s: "bot", ai: true, t: `🔎 **미션 ${m} 단서 풀이**\n` + dd.reply });
+    }
     afterProgress();
   }
 
@@ -785,7 +841,7 @@
     nb.addEventListener("click", (e) => {
       const g = (sel) => e.target.closest(sel);
       let b;
-      if ((b = g("[data-active]"))) { setActive(Number(b.dataset.active)); return; }
+      if ((b = g("[data-active]"))) { [1, 2, 3].forEach(readFields); setActive(Number(b.dataset.active)); return; }
       if ((b = g("[data-check]"))) { checkMission(Number(b.dataset.check)); return; }
       if ((b = g("[data-goclue]"))) { [1, 2, 3].forEach(readFields); S.clueM[S.prog.tab] = Number(b.dataset.goclue); S.note = "clues"; renderNote(); nb.scrollTop = 0; return; }
       if ((b = g("[data-cluem]"))) { S.clueM[S.prog.tab] = Number(b.dataset.cluem); renderNote(); return; }

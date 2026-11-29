@@ -279,8 +279,8 @@ window.CG = (function () {
     }
     const box = msg.hl ? "bg-gradient-to-br from-amber-50 to-emerald-50 border-2 border-amber-400" : "bg-white border-2 border-emerald-200";
     return `<div class="flex items-start gap-2.5 pop"><div class="w-10 h-10 shrink-0 rounded-full bg-emerald-50 border-2 border-emerald-400 flex items-center justify-center mt-0.5">${mascot("w-9 h-9")}</div>
-      <div class="max-w-[88%]"><div class="flex items-center gap-1.5 mb-1 ml-1"><span class="text-xs font-extrabold text-forest">충암이</span><span class="text-[10px] text-gray-400">${esc(msg.time || "")}</span></div>
-      <div class="${box} text-gray-800 px-4 py-3 rounded-2xl rounded-tl-sm ${fs} leading-relaxed shadow-sm"><div>${fmt(msg.t)}</div>${extras ? extras(msg) : ""}</div></div></div>`;
+      <div class="max-w-[88%]"><div class="flex items-center gap-1.5 mb-1 ml-1"><span class="text-xs font-extrabold text-forest">충암이</span>${msg.ai ? '<span class="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-900 text-[10px] font-extrabold">🤖 AI 코치</span>' : ""}<span class="text-[10px] text-gray-400">${esc(msg.time || "")}</span></div>
+      <div class="${box} text-gray-800 px-4 py-3 rounded-2xl rounded-tl-sm ${fs} leading-relaxed shadow-sm"><div data-msgtext>${fmt(msg.t)}</div>${extras ? extras(msg) : ""}</div></div></div>`;
   }
 
   // 확인 창 · 닫기 버튼 연결 (두 화면 공통)
