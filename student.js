@@ -184,8 +184,8 @@
       c: [1, 2, 3].filter((n) => t.clue[n].st === "passed").length,
     };
   }
-  // 비밀 임무는 224쪽 미션 1·2를 마치면 열려요(미션 3·225쪽은 수업 활동 3에서 함께 해요).
-  const UNLOCK = [1, 2];
+  // 비밀 임무는 미션 1·2·3(224~225쪽)의 추론과 단서를 모두 마쳐야 열려요.
+  const UNLOCK = [1, 2, 3];
   const unlocked = (t) => UNLOCK.every((n) => t.m[n].st === "passed" && t.clue[n].st === "passed");
 
   function renderNote() {
@@ -271,7 +271,7 @@
           <button type="button" data-check="${n}" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs sm:text-sm font-extrabold shadow">${mv.st === "passed" ? "✅ 추론 통과 · 다시 확인" : "✅ 충암이에게 확인받기"}</button>
         </div>
       </div>`;
-    }).join("") + `<div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 px-4 py-3 text-xs sm:text-sm text-fuchsia-950 font-semibold leading-relaxed">🔓 미션 1·2의 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 <strong>비밀 임무</strong>가 열려요. 비밀 임무까지 마치면 수료증을 받아요!</div>`;
+    }).join("") + `<div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 px-4 py-3 text-xs sm:text-sm text-fuchsia-950 font-semibold leading-relaxed">🔓 미션 1·2·3의 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 <strong>비밀 임무</strong>가 열려요. 비밀 임무까지 마치면 수료증을 받아요!</div>`;
   }
 
   function cluesHtml() {
@@ -317,7 +317,7 @@
         <span>미션 ${n}</span><span class="flex gap-1">${badge(t.m[n].st)}${badge(t.clue[n].st, "clue")}</span></div>`).join("");
       return `<div class="bg-white rounded-3xl border-2 border-dashed border-amber-300 p-6 text-center space-y-4">
         <div class="text-5xl">🔒</div><h3 class="font-display text-2xl text-forest">비밀 임무가 아직 잠겨 있어요</h3>
-        <p class="text-xs sm:text-sm text-gray-600">미션 1·2(224쪽)에서 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 열려요!</p>
+        <p class="text-xs sm:text-sm text-gray-600">미션 1·2·3(224~225쪽)에서 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 열려요!</p>
         <div class="max-w-sm mx-auto space-y-2 text-left">${rows}</div></div>`;
     }
     const sq = t.secret;
@@ -558,7 +558,7 @@
     const curDone = t.m[cur].st === "passed" && t.clue[cur].st === "passed";
     if (unlocked(t) && !t._unlockNoted && !t.cert) {
       t._unlockNoted = true;
-      pushMsg({ s: "bot", hl: true, t: "🎉 미션 1·2의 추론과 단서를 모두 확인했어요!\n이제 **비밀 임무**가 열렸어요. 비밀 임무까지 마치면 **수료증**을 받아요! 🔓\n(미션 3·225쪽은 다음 활동에서 친구들과 함께 해요.)", act: "secret" });
+      pushMsg({ s: "bot", hl: true, t: "🎉 미션 1·2·3의 추론과 단서를 모두 확인했어요!\n이제 **비밀 임무**가 열렸어요. 비밀 임무까지 마치면 **수료증**을 받아요! 🔓", act: "secret" });
       S.note = "secret";
       confetti(2000);
     } else if (curDone) {
@@ -580,9 +580,10 @@
     let right = 0, wrong = 0;
     cv.sel.forEach((n) => {
       const s = d.sentences.find((x) => x.n === n);
-      if (md.clue.valid.includes(n)) { res[n] = { k: "right", why: "핵심 단서예요!" }; right++; }
-      else if ((md.clue.ok || []).includes(n)) { res[n] = { k: "neutral", why: md.clue.okWhy }; }
-      else { res[n] = { k: "wrong", why: (md.clue.why && md.clue.why[s.about]) || "이 질문을 추론하는 단서로는 거리가 있어요." }; wrong++; }
+      const by = md.clue.whyBy || {};
+      if (md.clue.valid.includes(n)) { res[n] = { k: "right", why: (md.clue.rightBy && md.clue.rightBy[n]) || "핵심 단서예요!" }; right++; }
+      else if ((md.clue.ok || []).includes(n)) { res[n] = { k: "neutral", why: by[n] || md.clue.okWhy }; }
+      else { res[n] = { k: "wrong", why: by[n] || (md.clue.why && md.clue.why[s.about]) || "이 질문을 추론하는 단서로는 거리가 있어요." }; wrong++; }
     });
     // 단서의 '종류'가 모두 갖추어졌는지도 엄격하게 봐요(예: 미션 1은 '돈이 부족함'과 '교환 방법' 둘 다)
     const missing = (md.clue.groups || []).filter((g) => !cv.sel.some((n) => g.ids.includes(n)));
