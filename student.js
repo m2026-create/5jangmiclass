@@ -360,9 +360,8 @@
     if (/(정답|답\s*알려|답\s*뭐|대신\s*써|답\s*가르쳐|답\s*좀)/.test(text)) {
       return { s: "bot", t: `충암이가 정답을 바로 알려 주면 탐정님이 추론할 기회가 사라져요! 😉\n대신 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 열어 볼까요?`, act: "hint" };
     }
-    if (text.replace(/\s/g, "").length < 18 && /(게임|롤|마크|로블록스|브롤|유튜브|심심|배고파|바보|ㅋㅋㅋ|ㅎㅎㅎ)/.test(text)) {
-      return { s: "bot", t: "앗, 탐정님! 지금은 교과서 속 비밀을 풀 시간이에요. 🔍\n떠오른 생각을 말해 주거나 **[💡 힌트]**를 눌러 볼까요?" };
-    }
+    const talk = smallTalk(text, n);
+    if (talk) return { s: "bot", t: talk };
     const r = md.evaluate({ a: text, b: text });
     if (r.st === "passed") {
       return { s: "bot", hl: true, t: `👏 단서와 이어지는 멋진 추론이에요!\n이 생각을 **미션 ${n}** 칸에 정리해 쓰고 **[✅ 충암이에게 확인받기]**를 눌러요. 그리고 **[📖 단서 찾기]**에서 어떤 문장이 근거인지도 골라 봐요!`, act: "clue" };
@@ -371,6 +370,23 @@
       return { s: "bot", t: md.analogy.replace(/\{w\}/g, r.w || text.slice(0, 8)) };
     }
     return { s: "bot", t: `조금 더 생각해 볼까요? 🤔 질문을 다시 읽어 보면: **${md.question}**\n막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러 봐요.`, act: "hint" };
+  }
+
+  // AI가 잠시 연결되지 않을 때도 진짜 대화처럼 받아 주는 기본 대답(같은 말을 되풀이하지 않게 골라 써요)
+  const pickOne = (arr) => { S.talkI = ((S.talkI || 0) + 1) % 997; return arr[S.talkI % arr.length]; };
+  function smallTalk(text, n) {
+    const t = text.replace(/\s/g, "");
+    const q = `**미션 ${n}**`, qEul = q + (n === 2 ? "를" : "을"), qWa = q + (n === 2 ? "와" : "과"), qRo = q + (n === 3 ? "으로" : "로");
+    if (/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i.test(t)) return pickOne([`안녕하세요, 탐정님! 👋 만나서 반가워요. 오늘은 ${qEul} 함께 풀어 볼까요?`, `반가워요! 저는 추론 탐정 코치 충암이예요. 🔍 ${q}에서 막힌 곳이 있으면 말해 줘요.`]);
+    if (/(너누구|넌누구|이름이뭐|너는뭐|ai야|사람이야|로봇)/i.test(t)) return pickOne([`저는 오늘 추론 수업을 돕는 AI 코치 충암이예요. 🤖 AI라서 틀릴 때도 있으니 교과서로 꼭 확인해요! 그럼 ${qRo} 가 볼까요?`]);
+    if (/(심심|지루|재미없)/.test(t)) return pickOne([`심심했군요! 😆 그럼 탐정 놀이로 바꿔 볼까요? ${q}의 단서를 찾으면 비밀 임무가 열려요.`, `지루할 땐 수수께끼가 최고죠! 🕵️ ${q}은 사실 이름 속에 숨은 비밀을 푸는 수수께끼예요.`]);
+    if (/(배고|배고파|밥|간식|급식)/.test(t)) return pickOne([`저도 배고픈 기분이 뭔지 알 것 같아요. 🍞 커트니 마을 사람들은 돈이 없을 때 먹을거리를 어떻게 구했을까요? ⑤번 문장이 힌트예요!`, `맛있는 이야기네요! 😋 세탁소 아저씨는 세탁해 주고 빵과 과일을 받았대요. 이게 ${qWa} 이어져요.`]);
+    if (/(졸려|피곤|자고싶)/.test(t)) return pickOne([`졸리군요! 🥱 기지개 한 번 켜고, ${q} 한 문장만 같이 생각해 봐요.`, `눈이 무거울 땐 짧게 가요! 단서 찾기 탭에서 문장 하나만 골라 볼까요? 📖`]);
+    if (/(게임|롤|마크|마인크래프트|로블록스|브롤|유튜브|틱톡|아이돌|노래)/.test(t)) return pickOne([`오, 그거 재밌죠! 🎮 게임에서 아이템을 주고받는 것처럼, 녹색 화폐도 무언가를 주고받는 방법이에요. ${q}에 써 볼까요?`, `좋아하는 게 있군요! 😄 그 이야기는 쉬는 시간에 하고, 지금은 ${q}의 단서부터 찾아봐요.`]);
+    if (/(바보|멍청|싫어|짜증|꺼져|닥쳐|시끄러)/.test(t)) return pickOne([`앗, 마음이 불편했나 봐요. 괜찮아요! 😊 우리 고운 말로 이야기해요. ${q}에서 어디가 어려운지 말해 주면 같이 볼게요.`, `속상했다면 미안해요. 🙏 천천히 해도 괜찮아요. 막히면 **[💡 힌트]**를 눌러 봐요.`]);
+    if (/^(ㅋ+|ㅎ+|ㅠ+|ㅜ+|\?+|!+|\.+|[ㄱ-ㅎㅏ-ㅣ]+|[a-z]{1,6})$/i.test(t)) return pickOne([`ㅎㅎ 기분이 좋아 보여요! 😄 그 기분으로 ${q}도 풀어 볼까요?`, `무슨 뜻인지 충암이가 잘 모르겠어요. 🤔 ${q}에 대해 떠오른 생각을 한 문장으로 말해 줄래요?`, `탐정님, 암호인가요? 🕵️ 진짜 암호는 교과서 속에 있어요! ${qEul} 다시 읽어 봐요.`]);
+    if (/(고마|감사|최고|좋아)/.test(t)) return pickOne([`저도 고마워요! 😊 탐정님이 열심히 생각해 줘서 신나요. 다음 단서도 찾아볼까요?`]);
+    return "";
   }
 
   async function sendChat(raw) {
@@ -384,16 +400,16 @@
 
     S.busy = true; $("btn-send").disabled = true; $("typing").classList.remove("hidden");
     let reply = null;
-    if (Store.mode === "server" && Store.ai) {
+    if (coachReady()) {
+      const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
+      const d = await coachCall({ op: "chat", mission: tab().active, history });
+      if (d && d.reply) reply = { s: "bot", t: d.reply };
+    } else if (Store.mode === "server" && Store.ai) {
       try {
         const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-12).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
         const r = await api("/api/chat", { number: S.number, code: S.code, tab: S.prog.tab, mission: tab().active, history });
         if (r.ok && r.data && r.data.reply) reply = { s: "bot", t: r.data.reply };
       } catch (_) { reply = null; }
-    } else if (coachReady() && (S.aiChats || 0) < AI_CHAT_MAX) {
-      const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
-      const d = await coachCall({ op: "chat", mission: tab().active, history });
-      if (d && d.reply) { reply = { s: "bot", t: d.reply }; S.aiChats = (S.aiChats || 0) + 1; }
     } else {
       await new Promise((res) => setTimeout(res, 350));
     }
@@ -406,9 +422,9 @@
   // ---- AI 코치 호출 (동시 접속 대비) ----
   //  · 8초 안에 답이 없으면 기다리지 않고 화면 규칙으로 진행
   //  · "바빠요(429)"면 잠깐 쉬었다가 한 번만 다시 시도
-  //  · 두 번 연속 실패하면 이 기기만 2분 동안 기본 엔진으로 돌렸다가 다시 AI를 써요
-  //  · 한 기기에서 AI 대화는 최대 AI_CHAT_MAX번(그 뒤 대화는 기본 엔진, 채점은 계속 AI)
-  const AI_CHAT_MAX = 25;
+  //  · 두 번 연속 실패하면 이 기기만 20초 쉬었다가 저절로 다시 연결해요
+  //  · 연결이 안 되어 있으면 15초마다 저절로 다시 연결을 시도하고, 배지를 누르면 바로 다시 연결해요
+  //  · 대화 횟수 제한은 없어요
   const coachReady = () => S.coach && now() >= (S.coachPauseUntil || 0);
   async function coachCall(body, retry) {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
@@ -425,7 +441,7 @@
       return data;
     } catch (_) {
       S.coachFails = (S.coachFails || 0) + 1;
-      if (S.coachFails >= 2) { S.coachPauseUntil = now() + 120000; S.coachFails = 0; setAiPill(); }
+      if (S.coachFails >= 2) { S.coachPauseUntil = now() + 20000; S.coachFails = 0; setAiPill(); setTimeout(setAiPill, 20500); }
       return null;
     } finally { clearTimeout(tm); }
   }
@@ -434,7 +450,9 @@
     const server = Store.mode === "server" && Store.ai;
     const paused = S.coach && !coachReady();
     const aiOn = server || (S.coach && !paused);
-    pill.textContent = aiOn ? "🟢 AI 코치 연결" : paused ? "🟡 기본 엔진(잠시)" : Store.mode === "server" ? "🟡 기본 엔진" : "🟢 교실 모드";
+    pill.textContent = S.probing ? "🔄 AI 연결 중…" : aiOn ? "🟢 AI 코치 연결" : paused ? "🟡 잠시 기본 엔진 · 눌러서 다시 연결" : "🟡 기본 엔진 · 눌러서 다시 연결";
+    pill.title = aiOn ? "AI 코치가 연결되어 있어요" : "누르면 AI 코치에 다시 연결해요";
+    pill.style.cursor = aiOn ? "default" : "pointer";
     pill.className = "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border " + (aiOn ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-amber-50 border-amber-300 text-amber-900");
   }
 
@@ -794,12 +812,25 @@
   async function probeCoach() {
     if (!/^https?:/.test(location.protocol)) return false;
     try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
-      const r = await fetch("/api/coach", { signal: ctl.signal }); clearTimeout(tm);
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 10000); // 서버가 처음 깨어날 때를 위해 넉넉히
+      const r = await fetch("/api/coach", { signal: ctl.signal, cache: "no-store" }); clearTimeout(tm);
       if (!r.ok) return false;
       const j = await r.json().catch(() => ({}));
       return Boolean(j.ai);
     } catch (_) { return false; }
+  }
+  // AI 코치에 (다시) 연결해요. 연결되면 배지가 초록색으로 바뀌어요.
+  async function connectCoach(manual) {
+    if (S.probing) return S.coach;
+    S.probing = true; setAiPill();
+    const ok = await probeCoach();
+    S.probing = false;
+    S.coach = ok; if (ok) { S.coachPauseUntil = 0; S.coachFails = 0; }
+    setAiPill();
+    if (manual) toast(ok ? "🟢 AI 코치에 다시 연결됐어요!" : "🟡 아직 연결이 안 돼요. 와이파이를 확인하고 잠시 뒤 다시 눌러 주세요.");
+    clearTimeout(S.reprobe);
+    if (!ok) S.reprobe = setTimeout(() => connectCoach(false), 15000); // 안 되면 15초마다 저절로 다시 시도
+    return ok;
   }
 
   async function init() {
@@ -814,7 +845,10 @@
     $("stu-mascot").innerHTML = mascot("w-9 h-9");
     bind();
     await Store.detect();
-    S.coach = await probeCoach();
+    await connectCoach(false);
+    addEventListener("online", () => connectCoach(false));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !coachReady()) connectCoach(false); });
+    $("ai-pill").addEventListener("click", () => { if (!coachReady()) connectCoach(true); });
     $("in-num").max = NUMBERS[NUMBERS.length - 1];
     $("badge-mode").textContent = modeBadge();
     try {

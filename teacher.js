@@ -319,12 +319,27 @@
   }
 
 
+  // AI 코치 점검: 실제로 짧게 한 번 불러 보고 결과를 알려 줘요(키는 보여 주지 않아요).
+  async function checkAI() {
+    const b = $("t-btn-ai"); b.disabled = true; b.textContent = "🤖 점검 중…";
+    let out;
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch("/api/coach?check=1", { cache: "no-store", signal: ctl.signal }); clearTimeout(tm);
+      out = r.status === 404 ? { check: "missing", msg: "api/coach.js 파일이 배포되지 않았어요. 깃허브의 api 폴더 안에 coach.js가 있는지 확인하고 다시 배포해 주세요." } : await r.json();
+    } catch (_) { out = { check: "net", msg: "서버에 닿지 않아요. 인터넷 연결을 확인하거나, 배포된 주소(https://…vercel.app)에서 열었는지 확인해 주세요." }; }
+    b.disabled = false; b.textContent = "🤖 AI 코치 점검";
+    const ok = out && out.check === "ok";
+    confirmBox({ icon: ok ? "🟢" : "🟡", title: ok ? "AI 코치가 잘 연결되어 있어요" : "AI 코치가 아직 연결되지 않았어요", msg: (out && out.msg) || "", ok: "확인", onOk: () => {} });
+  }
+
   function bind() {
     // 선생님
     $("t-btn-lock").addEventListener("click", () => { ss.del("chungam_v2_tpin"); S.t.pin = null; show("v-landing"); toast("🔒 대시보드를 잠갔어요."); });
     $("f-teacher").addEventListener("submit", onTeacherSubmit);
     $("t-btn-mock").addEventListener("click", injectMock);
     $("t-btn-settings").addEventListener("click", openSettings);
+    $("t-btn-ai").addEventListener("click", checkAI);
     $("t-unit-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tunit]"); if (!b) return; S.t.unit = b.dataset.tunit; ls.set("chungam_t_unit", S.t.unit); S.t.lastCount = -1; renderTeacherChrome(); renderTeacher(); });
     document.querySelectorAll(".tview-btn").forEach((b) => b.addEventListener("click", () => { S.t.view = b.dataset.tview; renderTeacherChrome(); }));
     $("t-filters").addEventListener("click", (e) => { const b = e.target.closest("[data-tfilter]"); if (b) { S.t.filter = b.dataset.tfilter; renderTeacher(); } });

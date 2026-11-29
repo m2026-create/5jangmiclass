@@ -22,7 +22,7 @@ const MAX_HISTORY = 10;
 const PII = [/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/, /\d{6}[-\s]?[1-8]\d{6}/, /[\w.+-]+@[\w-]+\.[\w.-]+/];
 
 // 한 서버 인스턴스에서 1시간에 받을 수 있는 최대 요청 수 (요금 폭주 방지, 28명 수업에 넉넉한 값)
-const HOURLY_LIMIT = Number(process.env.COACH_HOURLY_LIMIT || 1500);
+const HOURLY_LIMIT = Number(process.env.COACH_HOURLY_LIMIT || 6000);
 let bucket = { hour: 0, n: 0 };
 function allow() {
   const h = Math.floor(Date.now() / 3600000);
@@ -112,6 +112,9 @@ ${m.q}
 4. 교과서에 없는 사실을 지어내지 마. 모르면 "교과서에는 나오지 않아요. 단서를 함께 찾아볼까요?"라고 해.
 5. 학생의 경험·지식에서 나온 추론은 글의 단서와 이어지면 여러 답을 모두 인정하고, 어떤 단서와 이어지는지 물어 줘.
 6. 힌트를 원하면 화면의 [💡 힌트] 버튼을 누르라고 알려 줘.
+7. 학생이 장난, 딴소리, 인사, 감정 표현(심심해, 졸려, 배고파), 엉뚱한 말(ㅋㅋㅋ, 아무 글자)을 하면 진짜 친구처럼 먼저 짧게 받아 주고(공감이나 재치 있는 한마디), 그 이야기를 오늘 미션과 자연스럽게 이어 줘. 꾸짖거나 같은 문장을 되풀이하지 마.
+8. 학생이 거친 말이나 놀리는 말을 하면 화내지 말고 차분하고 다정하게 받아 준 뒤, 서로 고운 말을 쓰자고 짧게 말하고 미션으로 돌아와.
+9. "너는 누구야?", "AI야?" 같은 질문에는 "저는 오늘 추론 수업을 돕는 AI 코치 충암이예요"라고 솔직하고 친근하게 답해.
 
 ${SAFETY}`;
 }
@@ -125,6 +128,32 @@ async function callClaude(system, messages, maxTokens) {
   if (!r.ok) { const e = new Error("claude_" + r.status); e.status = r.status; e.retryAfter = Number(r.headers.get("retry-after")) || 0; throw e; }
   const j = await r.json();
   return (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+}
+
+// 선생님용 점검: 실제로 아주 짧게 한 번 불러 보고, 결과를 쉬운 말로 알려 줘요(키는 절대 보여 주지 않아요).
+let lastCheck = { at: 0, out: null };
+async function selfCheck(on) {
+  if (!process.env.ANTHROPIC_API_KEY) return { ai: false, check: "no_key", msg: "Vercel 환경 변수에 ANTHROPIC_API_KEY가 없어요. 넣은 뒤 Redeploy 해 주세요." };
+  if (process.env.COACH_OFF === "1") return { ai: false, check: "off", msg: "COACH_OFF=1 로 꺼져 있어요." };
+  if (expired()) return { ai: false, check: "expired", msg: "COACH_UNTIL 시각이 지나서 꺼졌어요. 값을 고치거나 지운 뒤 Redeploy 해 주세요." };
+  if (Date.now() - lastCheck.at < 10000 && lastCheck.out) return lastCheck.out;
+  let out;
+  try {
+    const t = await callClaude("한 낱말로만 답해.", [{ role: "user", content: "안녕?" }], 10);
+    out = { ai: on, check: "ok", msg: "AI 코치가 정상으로 연결되어 있어요.", model: process.env.CLAUDE_MODEL || DEFAULT_MODEL, sample: String(t).slice(0, 20) };
+  } catch (e) {
+    const st = e && e.status;
+    const msg = st === 401 ? "API 키가 틀렸거나 삭제된 키예요. Console에서 키를 다시 만들어 Vercel 값을 바꾸고 Redeploy 해 주세요."
+      : st === 403 ? "이 키로는 사용할 수 없어요(권한·지역 확인). Console의 키와 워크스페이스를 확인해 주세요."
+      : st === 404 ? "모델 이름을 찾을 수 없어요. CLAUDE_MODEL 값을 지우거나 claude-haiku-5-5 로 바꿔 주세요."
+      : st === 400 ? "요청이 거절됐어요. 크레딧이 남아 있는지 Console의 Billing을 확인해 주세요."
+      : st === 429 ? "지금 요청이 몰렸거나 사용 한도에 닿았어요. 잠시 뒤 다시 확인하고, Console의 Limits를 확인해 주세요."
+      : st === 529 || st === 503 ? "Claude 서버가 잠시 바빠요. 1~2분 뒤 다시 확인해 주세요."
+      : "Claude 서버에 연결하지 못했어요. 잠시 뒤 다시 확인해 주세요.";
+    out = { ai: on, check: "error_" + (st || "net"), msg };
+  }
+  lastCheck = { at: Date.now(), out };
+  return out;
 }
 
 const clip = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
@@ -145,7 +174,11 @@ function sameSite(req) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const on = Boolean(process.env.ANTHROPIC_API_KEY) && process.env.COACH_OFF !== "1" && !expired();
-  if (req.method === "GET") return res.status(200).json({ ai: on });
+  if (req.method === "GET") {
+    const q = String(req.url || "").split("?")[1] || "";
+    if (!/(^|&)check=1/.test(q)) return res.status(200).json({ ai: on });
+    return res.status(200).json(await selfCheck(on));
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
   if (!on) return res.status(503).json({ error: "ai_off" });
   if (!sameSite(req)) return res.status(403).json({ error: "forbidden" });
