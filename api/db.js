@@ -41,8 +41,29 @@ async function padletFetch(path, key, { method = "GET", body } = {}) {
 
 const clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").slice(0, n);
 
+// 점검: 공유 저장소가 제대로 연결되었는지 쉬운 말로 알려 줘요(키·학생 기록은 보여 주지 않아요).
+async function health(res) {
+
+  if (!dbReady()) {
+    return res.status(200).json({ ok: false, check: "no_db", msg: "공유 저장소가 연결되지 않아 지금은 교실 모드예요. 기록이 기기마다 따로 저장되어, 다른 기기나 선생님 화면에서 보이지 않아요. Vercel의 Storage에서 Redis(Upstash)를 만들어 이 프로젝트에 연결하고 Redeploy 해 주세요." });
+  }
+  const kind = dbKind() === "redis" ? "Redis" : "Supabase";
+  try { await store.ping(); } catch (e) {
+    const st = Number(e.status || String(e.message || "").replace(/\D/g, "")) || 0;
+    const msg = dbKind() === "redis"
+      ? (st === 401 ? "Redis 토큰이 맞지 않아요. Vercel Storage에서 이 프로젝트에 다시 연결(Connect)하고 Redeploy 해 주세요." : "Redis 저장소에 닿지 않아요. Vercel Storage에서 저장소가 이 프로젝트에 연결되어 있는지 확인하고 Redeploy 해 주세요.")
+      : (st === 401 || st === 403 ? "Supabase 키가 맞지 않아요. service_role 키(anon 키 아님)를 넣고 Redeploy 해 주세요."
+        : st === 404 || st === 400 ? "Supabase에 표가 없어요. SQL Editor에 supabase.sql 내용을 붙여 넣고 Run 해 주세요."
+        : "Supabase 주소에 닿지 않아요. SUPABASE_URL을 확인하고 Redeploy 해 주세요.");
+    return res.status(200).json({ ok: false, check: "db_error_" + (st || "net"), msg });
+  }
+  if (!process.env.TEACHER_PIN) return res.status(200).json({ ok: false, check: "no_pin", msg: `${kind} 저장소는 연결됐지만 TEACHER_PIN이 없어요. Vercel 환경 변수에 TEACHER_PIN(선생님 화면 비밀번호)을 넣고 Redeploy 해 주세요.` });
+  return res.status(200).json({ ok: true, check: "ok", msg: `공유 저장소(${kind})가 잘 연결되어 있어요. 어느 기기로 들어가도 같은 기록이 보이고, 선생님 화면에 학생 채팅이 실시간으로 보여요. (이미 열려 있던 화면은 새로고침해 주세요.)` });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET" && /(^|[?&])health=1/.test(String(req.url || ""))) return health(res);
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "method_not_allowed" });
@@ -50,26 +71,9 @@ export default async function handler(req, res) {
   const body = readBody(req);
   const op = String(body.op || "");
 
+  if (op === "health") return health(res);
   if (op === "ping") {
     return res.status(200).json({ ok: true, db: dbReady(), ai: Boolean(process.env.ANTHROPIC_API_KEY), maxStudents: MAX_STUDENTS });
-  }
-  // 선생님용 점검: 실시간 서버(Supabase) 설정이 제대로 되었는지 쉬운 말로 알려 줘요(키는 보여 주지 않아요).
-  if (op === "health") {
-    if (!dbReady()) {
-      return res.status(200).json({ ok: false, check: "no_db", msg: "공유 저장소가 연결되지 않아 지금은 교실 모드예요. 기록이 기기마다 따로 저장되어, 다른 기기나 선생님 화면에서 보이지 않아요. Vercel의 Storage에서 Redis(Upstash)를 만들어 이 프로젝트에 연결하고 Redeploy 해 주세요." });
-    }
-    const kind = dbKind() === "redis" ? "Redis" : "Supabase";
-    try { await store.ping(); } catch (e) {
-      const st = Number(e.status || String(e.message || "").replace(/\D/g, "")) || 0;
-      const msg = dbKind() === "redis"
-        ? (st === 401 ? "Redis 토큰이 맞지 않아요. Vercel Storage에서 이 프로젝트에 다시 연결(Connect)하고 Redeploy 해 주세요." : "Redis 저장소에 닿지 않아요. Vercel Storage에서 저장소가 이 프로젝트에 연결되어 있는지 확인하고 Redeploy 해 주세요.")
-        : (st === 401 || st === 403 ? "Supabase 키가 맞지 않아요. service_role 키(anon 키 아님)를 넣고 Redeploy 해 주세요."
-          : st === 404 || st === 400 ? "Supabase에 표가 없어요. SQL Editor에 supabase.sql 내용을 붙여 넣고 Run 해 주세요."
-          : "Supabase 주소에 닿지 않아요. SUPABASE_URL을 확인하고 Redeploy 해 주세요.");
-      return res.status(200).json({ ok: false, check: "db_error_" + (st || "net"), msg });
-    }
-    if (!process.env.TEACHER_PIN) return res.status(200).json({ ok: false, check: "no_pin", msg: `${kind} 저장소는 연결됐지만 TEACHER_PIN이 없어요. Vercel 환경 변수에 TEACHER_PIN(선생님 화면 비밀번호)을 넣고 Redeploy 해 주세요.` });
-    return res.status(200).json({ ok: true, check: "ok", msg: `공유 저장소(${kind})가 잘 연결되어 있어요. 어느 기기로 들어가도 같은 기록이 보이고, 선생님 화면에 학생 채팅이 실시간으로 보여요. (이미 열려 있던 화면은 새로고침해 주세요.)` });
   }
   if (!dbReady()) return res.status(503).json({ error: "db_not_configured" });
 

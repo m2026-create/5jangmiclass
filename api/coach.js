@@ -179,10 +179,13 @@ ${STYLE}
 ${SAFETY}`;
 }
 
+// 키를 붙여 넣을 때 섞여 들어간 공백·줄바꿈·따옴표를 지워요(401 오류의 흔한 원인)
+const KEY = () => String(process.env.ANTHROPIC_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+
 async function callClaude(system, messages, maxTokens) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": process.env.ANTHROPIC_VERSION || "2023-06-01" },
+    headers: { "content-type": "application/json", "x-api-key": KEY(), "anthropic-version": process.env.ANTHROPIC_VERSION || "2023-06-01" },
     body: JSON.stringify({ model: process.env.CLAUDE_MODEL || DEFAULT_MODEL, max_tokens: maxTokens, system, messages }),
   });
   if (!r.ok) { const e = new Error("claude_" + r.status); e.status = r.status; e.retryAfter = Number(r.headers.get("retry-after")) || 0; throw e; }
@@ -193,10 +196,11 @@ async function callClaude(system, messages, maxTokens) {
 // 선생님용 점검: 실제로 아주 짧게 한 번 불러 보고, 결과를 쉬운 말로 알려 줘요(키는 절대 보여 주지 않아요).
 let lastCheck = { at: 0, out: null };
 async function selfCheck(on) {
-  if (!process.env.ANTHROPIC_API_KEY) return { ai: false, check: "no_key", msg: "Vercel 환경 변수에 ANTHROPIC_API_KEY가 없어요. 넣은 뒤 Redeploy 해 주세요." };
+  if (!KEY()) return { ai: false, check: "no_key", msg: "Vercel 환경 변수에 ANTHROPIC_API_KEY가 없어요. 넣은 뒤 Redeploy 해 주세요." };
   if (process.env.COACH_OFF === "1") return { ai: false, check: "off", msg: "COACH_OFF=1 로 꺼져 있어요." };
   if (expired()) return { ai: false, check: "expired", msg: "COACH_UNTIL 시각이 지나서 꺼졌어요. 값을 고치거나 지운 뒤 Redeploy 해 주세요." };
   if (Date.now() - lastCheck.at < 10000 && lastCheck.out) return lastCheck.out;
+  if (!/^sk-ant-/.test(KEY())) { lastCheck = { at: Date.now(), out: { ai: on, check: "error_401", msg: "ANTHROPIC_API_KEY 값이 sk-ant- 로 시작하지 않아요. 키 전체를 다시 복사해 넣고 Redeploy 해 주세요." } }; return lastCheck.out; }
   let out;
   try {
     const t = await callClaude("한 낱말로만 답해.", [{ role: "user", content: "안녕?" }], 10);
@@ -234,11 +238,14 @@ function sameSite(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const on = Boolean(process.env.ANTHROPIC_API_KEY) && process.env.COACH_OFF !== "1" && !expired();
+  const on = Boolean(KEY()) && process.env.COACH_OFF !== "1" && !expired();
   if (req.method === "GET") {
     const q = String(req.url || "").split("?")[1] || "";
-    if (!/(^|&)check=1/.test(q)) return res.status(200).json({ ai: on });
-    return res.status(200).json(await selfCheck(on));
+    if (/(^|&)check=1/.test(q)) return res.status(200).json(await selfCheck(on));
+    // 학생 화면의 연결 확인: 키가 '있는지'가 아니라 실제로 Claude가 답하는지로 알려 줘요(1분 동안 결과를 기억)
+    if (!on) return res.status(200).json({ ai: false });
+    const c = Date.now() - lastCheck.at < 60000 && lastCheck.out ? lastCheck.out : await selfCheck(on);
+    return res.status(200).json({ ai: c.check === "ok", check: c.check });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
   if (!on) return res.status(503).json({ error: "ai_off" });
