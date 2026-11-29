@@ -6,7 +6,7 @@
   "use strict";
   const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS, ENTRY_CODE } = window.CG;
 
-  const S = { number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
+  const S = { coach: false, number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
   const tab = () => S.prog.tabs[S.prog.tab];
   const def = () => TABS[S.prog.tab];
   const mdef = (n) => def().missions[n - 1];
@@ -58,9 +58,7 @@
     S.number = n; S.code = code; S.prog = normalize(progress);
     S.note = "missions"; S.mob = "chat";
     $("stu-pill").textContent = `${n}번 탐정`;
-    const aiOn = Store.mode === "server" && Store.ai;
-    $("ai-pill").textContent = aiOn ? "🟢 AI 코치 연결" : Store.mode === "server" ? "🟡 기본 엔진" : "🟡 체험 모드(이 기기 저장)";
-    $("ai-pill").className = "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border " + (aiOn ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-amber-50 border-amber-300 text-amber-900");
+    setAiPill();
     ORDER.forEach((id) => {
       const t = S.prog.tabs[id];
       if (!t.msgs.length) t.msgs.push({ s: "bot", t: TABS[id].welcome, time: hhmm() });
@@ -87,6 +85,7 @@
     $("unit-tabs").innerHTML = ORDER.map((id) => {
       const d = TABS[id], t = S.prog.tabs[id], on = S.prog.tab === id;
       const done = [1, 2, 3].filter((n) => t.m[n].st === "passed").length;
+      $("unit-tabs").className = "mt-2 grid gap-2 " + (ORDER.length > 1 ? "grid-cols-2" : "grid-cols-1");
       return `<button type="button" data-unit="${id}" class="px-3 py-2 rounded-2xl border-2 text-left transition ${on ? "bg-emerald-600 border-emerald-600 text-white shadow" : "bg-white border-emerald-200 text-emerald-900 hover:border-emerald-400"}">
         <div class="flex items-center justify-between gap-2"><span class="font-display text-sm sm:text-base truncate">${d.emoji} ${esc(d.pages)} ${esc(d.title)}</span>
         <span class="shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-full ${on ? "bg-white/20" : "bg-emerald-50"}">${t.cert ? "🏆" : done + "/3"}</span></div></button>`;
@@ -165,7 +164,9 @@
       c: [1, 2, 3].filter((n) => t.clue[n].st === "passed").length,
     };
   }
-  const unlocked = (t) => [1, 2, 3].every((n) => t.m[n].st === "passed" && t.clue[n].st === "passed");
+  // 비밀 임무는 224쪽 미션 1·2를 마치면 열려요(미션 3·225쪽은 수업 활동 3에서 함께 해요).
+  const UNLOCK = [1, 2];
+  const unlocked = (t) => UNLOCK.every((n) => t.m[n].st === "passed" && t.clue[n].st === "passed");
 
   function renderNote() {
     const t = tab();
@@ -182,6 +183,28 @@
     else if (S.note === "clues") body.innerHTML = cluesHtml();
     else body.innerHTML = secretHtml();
     if (S.note === "secret" && t.cert) requestAnimationFrame(() => drawCertPreview());
+    renderFoot();
+  }
+
+  // 수료증 저장·패들릿·임무 완료 버튼은 내용과 상관없이 항상 수첩 아래에 떠 있어요
+  function renderFoot() {
+    const t = tab(), foot = $("note-foot");
+    let html = "";
+    if (t.cert) {
+      const posted = t.padletPosted > 0;
+      const padlet = S.padletAuto
+        ? `<button type="button" id="btn-padlet-post" class="py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-display text-base sm:text-lg shadow">${posted ? "📌 패들릿에 다시 올리기" : "📌 패들릿에 바로 올리기"}</button>
+           <button type="button" id="btn-padlet-open" class="py-3 rounded-2xl bg-white border-2 border-fuchsia-300 text-fuchsia-900 font-extrabold text-sm">🔗 패들릿 열기</button>`
+        : `<button type="button" id="btn-padlet-copy" class="py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-display text-base sm:text-lg shadow">📋 내용 복사하고 패들릿 열기</button>`;
+      const view = S.note !== "secret" ? `<button type="button" id="btn-cert-view" class="py-3 rounded-2xl bg-amber-300 text-amber-950 font-display text-base sm:text-lg shadow">🏆 수료증 보기</button>` : "";
+      const cols = 1 + (S.padletAuto ? 2 : 1) + (view ? 1 : 0);
+      html = `<div class="grid gap-2" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${view}
+        <button type="button" id="btn-cert-dl" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display text-base sm:text-lg shadow">📸 수료증 사진 저장</button>${padlet}</div>`;
+    } else if (S.note === "secret" && unlocked(t)) {
+      html = '<button type="button" id="btn-secret-done" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 text-white font-display text-lg shadow">🏆 비밀 임무 완료하고 수료증 받기</button>';
+    }
+    foot.innerHTML = html;
+    foot.classList.toggle("hidden", !html);
   }
 
   function notesHtml() {
@@ -258,11 +281,11 @@
   function secretHtml() {
     const t = tab(), d = def();
     if (!unlocked(t)) {
-      const rows = [1, 2, 3].map((n) => `<div class="p-3 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-between text-xs sm:text-sm font-bold">
+      const rows = UNLOCK.map((n) => `<div class="p-3 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-between text-xs sm:text-sm font-bold">
         <span>미션 ${n}</span><span class="flex gap-1">${badge(t.m[n].st)}${badge(t.clue[n].st, "clue")}</span></div>`).join("");
       return `<div class="bg-white rounded-3xl border-2 border-dashed border-amber-300 p-6 text-center space-y-4">
         <div class="text-5xl">🔒</div><h3 class="font-display text-2xl text-forest">비밀 임무가 아직 잠겨 있어요</h3>
-        <p class="text-xs sm:text-sm text-gray-600">미션 1·2·3에서 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 열려요!</p>
+        <p class="text-xs sm:text-sm text-gray-600">미션 1·2(224쪽)에서 <strong>추론 ✓</strong>과 <strong>단서 ✓</strong>를 모두 받으면 열려요!</p>
         <div class="max-w-sm mx-auto space-y-2 text-left">${rows}</div></div>`;
     }
     const sq = t.secret;
@@ -286,7 +309,7 @@
         <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2">
           <label for="tip-in" class="block text-xs sm:text-sm font-extrabold text-amber-950">💬 나만의 추론 비법 한 줄 정리 <span class="font-semibold text-amber-800">(수료증에 들어가요!)</span></label>
           <textarea id="tip-in" rows="2" maxlength="80" ${t.cert ? "disabled" : ""} placeholder="오늘 배운 추론 방법을 친구에게 알려 주듯 한 문장으로 써 보세요" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-400 bg-white focus:outline-none text-sm font-bold text-amber-950 resize-none">${esc(sq.tip)}</textarea>
-          ${t.cert ? "" : '<button type="button" id="btn-secret-done" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 text-white font-display text-lg shadow">🏆 비밀 임무 완료하고 수료증 받기</button>'}
+          ${t.cert ? "" : '<p class="text-[11px] sm:text-xs text-amber-800 font-semibold">다 썼으면 아래 <strong>[🏆 비밀 임무 완료하고 수료증 받기]</strong>를 눌러요.</p>'}
         </div>
       </div>${certBlock}`;
   }
@@ -367,6 +390,10 @@
         const r = await api("/api/chat", { number: S.number, code: S.code, tab: S.prog.tab, mission: tab().active, history });
         if (r.ok && r.data && r.data.reply) reply = { s: "bot", t: r.data.reply };
       } catch (_) { reply = null; }
+    } else if (coachReady() && (S.aiChats || 0) < AI_CHAT_MAX) {
+      const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
+      const d = await coachCall({ op: "chat", mission: tab().active, history });
+      if (d && d.reply) { reply = { s: "bot", t: d.reply }; S.aiChats = (S.aiChats || 0) + 1; }
     } else {
       await new Promise((res) => setTimeout(res, 350));
     }
@@ -376,26 +403,90 @@
     pushMsg(reply);
   }
 
-  function checkMission(n) {
+  // ---- AI 코치 호출 (동시 접속 대비) ----
+  //  · 8초 안에 답이 없으면 기다리지 않고 화면 규칙으로 진행
+  //  · "바빠요(429)"면 잠깐 쉬었다가 한 번만 다시 시도
+  //  · 두 번 연속 실패하면 이 기기만 2분 동안 기본 엔진으로 돌렸다가 다시 AI를 써요
+  //  · 한 기기에서 AI 대화는 최대 AI_CHAT_MAX번(그 뒤 대화는 기본 엔진, 채점은 계속 AI)
+  const AI_CHAT_MAX = 25;
+  const coachReady = () => S.coach && now() >= (S.coachPauseUntil || 0);
+  async function coachCall(body, retry) {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 429 && retry !== false) {
+        const wait = Math.min(3, Number(data.retryAfter) || 2) * 1000 + Math.random() * 1500;
+        await new Promise((res) => setTimeout(res, wait));
+        return coachCall(body, false);
+      }
+      if (!r.ok) throw new Error("coach_" + r.status);
+      S.coachFails = 0; setAiPill();
+      return data;
+    } catch (_) {
+      S.coachFails = (S.coachFails || 0) + 1;
+      if (S.coachFails >= 2) { S.coachPauseUntil = now() + 120000; S.coachFails = 0; setAiPill(); }
+      return null;
+    } finally { clearTimeout(tm); }
+  }
+  function setAiPill() {
+    const pill = $("ai-pill"); if (!pill || !S.number) return;
+    const server = Store.mode === "server" && Store.ai;
+    const paused = S.coach && !coachReady();
+    const aiOn = server || (S.coach && !paused);
+    pill.textContent = aiOn ? "🟢 AI 코치 연결" : paused ? "🟡 기본 엔진(잠시)" : Store.mode === "server" ? "🟡 기본 엔진" : "🟢 교실 모드";
+    pill.className = "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border " + (aiOn ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-amber-50 border-amber-300 text-amber-900");
+  }
+
+  // 화면 규칙이 놓친 답을 AI 코치가 한 번 더 봐 줘요. AI가 없거나 응답이 없으면 null.
+  async function aiJudge(n, mv) {
+    if (!coachReady()) return null;
+    const d = await coachCall({ op: "judge", mission: n, a: mv.a || "", b: mv.b || "" });
+    return d && d.verdict ? d : null;
+  }
+
+  async function checkMission(n) {
     const t = tab(), md = mdef(n), mv = t.m[n];
     readFields(n);
     if (md.fields.every((f) => !String(mv[f.key] || "").trim())) { toast("✏️ 먼저 미션 칸에 생각을 써 주세요!"); return; }
+    if (S.busy) return;
     setActive(n, true);
-    const r = md.evaluate({ a: mv.a || "", b: mv.b || "" });
+    let r = md.evaluate({ a: mv.a || "", b: mv.b || "" });
+    let aiNote = "";
+    if (r.st !== "passed" && coachReady()) {
+      S.busy = true; $("typing").classList.remove("hidden");
+      const j = await aiJudge(n, mv);
+      $("typing").classList.add("hidden"); S.busy = false;
+      if (j) {
+        aiNote = j.feedback || "";
+        if (j.verdict === "pass") r = { st: "passed" };
+        else if (j.verdict === "partial") r = { st: "partial", need: j.need || r.need, ai: true };
+        else r = { st: "retry", ai: true, bad: r.bad };
+      }
+    }
     mv.tries = (mv.tries || 0) + 1;
+    // 같은 미션에서 세 번째 확인부터는, 칸을 모두 채웠고 엉뚱한 답이 아니면 통과시켜 줘요(표현을 못 알아들은 경우 대비).
+    const filled = md.fields.every((f) => String(mv[f.key] || "").replace(/\s/g, "").length >= 2);
+    let soft = false;
+    if (r.st !== "passed" && !r.ai && !r.bad && mv.tries >= 3 && filled) { r = { st: "passed" }; soft = true; }
     mv.st = r.st;
+    mv.soft = soft || undefined;
     let msg;
     if (r.st === "passed") {
       const clueOk = t.clue[n].st === "passed";
-      msg = { s: "bot", hl: true, t: `✅ **미션 ${n} 추론 통과!** 단서와 이어지는 논리적인 추론이에요. 👏` + (clueOk ? "" : `\n이제 **[📖 단서 찾기]**에서 이 추론의 근거가 된 문장을 골라 확인받아요!`) };
+      const head = soft
+        ? `🙆 **미션 ${n} 통과!** 충암이가 탐정님의 표현을 다 알아듣지 못했을 수도 있어요. 선생님께 한 번 보여 드리고, 이런 표현과도 견주어 봐요 → “${(md.models || [""])[0]}”`
+        : `✅ **미션 ${n} 추론 통과!** 단서와 이어지는 논리적인 추론이에요. 👏` + (aiNote ? `\n${aiNote}` : "");
+      msg = { s: "bot", hl: true, t: head + (clueOk ? "" : `\n이제 **[📖 단서 찾기]**에서 이 추론의 근거가 된 문장을 골라 확인받아요!`) };
       if (!clueOk) msg.act = "clue";
     } else if (r.st === "partial") {
-      if (r.need === "b" && md.fields[1] && md.fields[1].label) msg = { s: "bot", t: `✨ 추론은 좋아요! 그런데 **${md.fields[1].label}**도 적어야 해요.\n어떤 경험이나 지식이 떠올라서 그렇게 짐작했는지 아래 칸에 써 볼까요?` };
+      if (aiNote) msg = { s: "bot", t: `✨ ${aiNote}` };
+      else if (r.need === "b" && md.fields[1] && md.fields[1].label) msg = { s: "bot", t: `✨ 추론은 좋아요! 그런데 **${md.fields[1].label}**도 적어야 해요.\n어떤 경험이나 지식이 떠올라서 그렇게 짐작했는지 아래 칸에 써 볼까요?` };
       else if (r.need === "b") msg = { s: "bot", t: "✨ 좋아요! 이제 **왜냐하면** 칸에 그렇게 생각한 **까닭(단서나 지식)**도 써 볼까요?" };
       else if (r.need === "a") msg = { s: "bot", t: "✨ 까닭은 잘 찾았어요! 첫 번째 칸의 **생각(누구 / 어떤 방법)**을 먼저 분명하게 써 볼까요?" };
       else msg = { s: "bot", t: md.analogy.replace(/\{w\}/g, r.w || "") };
     } else {
-      msg = { s: "bot", t: `🤔 조금 더 생각해 볼까요? 질문을 다시 읽고 단서를 살펴봐요.\n막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러요.`, act: "hint" };
+      msg = { s: "bot", t: (aiNote ? `🤔 ${aiNote}\n` : `🤔 조금 더 생각해 볼까요? 질문을 다시 읽고 단서를 살펴봐요.\n`) + `막히면 **힌트 ${nextHintLevel(n)}**${eul(nextHintLevel(n))} 눌러요.`, act: "hint" };
     }
     pushMsg(msg);
     afterProgress();
@@ -406,7 +497,7 @@
     const t = tab();
     if (unlocked(t) && !t._unlockNoted && !t.cert) {
       t._unlockNoted = true;
-      pushMsg({ s: "bot", hl: true, t: "🎉 미션 1·2·3의 추론과 단서를 모두 확인했어요!\n이제 **비밀 임무**가 열렸어요. 비밀 임무까지 마치면 **수료증**을 받아요! 🔓", act: "secret" });
+      pushMsg({ s: "bot", hl: true, t: "🎉 미션 1·2의 추론과 단서를 모두 확인했어요!\n이제 **비밀 임무**가 열렸어요. 비밀 임무까지 마치면 **수료증**을 받아요! 🔓\n(미션 3·225쪽은 다음 활동에서 친구들과 함께 해요.)", act: "secret" });
       confetti(2000);
     } else {
       const nx = firstIncomplete(t);
@@ -437,6 +528,7 @@
     pushMsg({ s: "user", t: `미션 ${m} 단서 확인: ${sel}` }, { nosave: true });
     if (cv.st === "passed") pushMsg({ s: "bot", hl: true, t: `🖍️ **미션 ${m} 단서 확인 완료!** 핵심 단서를 정확하게 찾았어요.` + (t.m[m].st === "passed" ? "" : "\n이 단서를 이어서 **미션 노트**에 추론한 내용을 써 볼까요?") });
     else if (cv.st === "more") pushMsg({ s: "bot", t: `👍 고른 문장은 단서가 맞아요! 핵심 단서를 **${md.clue.min}개 이상** 찾아야 해요. 하나 더 찾아볼까요?` });
+    else if (right >= md.clue.min) pushMsg({ s: "bot", t: `👍 핵심 단서는 잘 찾았어요! 빨간 ❌ 문장만 빼고 다시 **[단서 확인]**을 눌러 봐요.` });
     else pushMsg({ s: "bot", t: `🔍 빨간 ❌ 문장은 이 질문의 단서가 아니에요. 문장 아래의 설명을 읽고 다시 골라 볼까요?` });
     afterProgress();
   }
@@ -449,10 +541,10 @@
     if (!okAll) { toast("🔎 먼저 위 퀴즈 두 개를 모두 맞혀요!"); return; }
     if (tip.replace(/\s/g, "").length < 6) { toast("✏️ 나만의 추론 비법을 한 문장으로 써 주세요!"); $("tip-in") && $("tip-in").focus(); return; }
     t.secret.done = true; t.cert = true; t.certAt = now();
-    pushMsg({ s: "bot", hl: true, t: "🏆 **비밀 임무 완료!** 충암이 추론 탐정 수료증이 발급되었어요!\n수료증 사진을 저장하고 아래 **📌 패들릿** 버튼으로 우리 반 패들릿에 올려요!" });
+    pushMsg({ s: "bot", hl: true, t: "🏆 **비밀 임무 완료!** 충암이 추론 탐정 수료증이 발급되었어요!\n수료증 아래에 떠 있는 **[📸 사진 저장]**과 **[📌 패들릿]** 버튼을 눌러 우리 반 패들릿에 올려요!" });
     confetti(3000);
     renderUnitTabs(); renderNote(); save(true); refreshConfig();
-    setTimeout(() => { const c = $("cert-canvas"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 120);
+    setTimeout(() => { const c = $("cert-box"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 120);
   }
 
   /* ---- 수료증 그리기 ---- */
@@ -562,22 +654,16 @@
   function certHtml() {
     const t = tab(), p = postText();
     const posted = t.padletPosted > 0;
-    const padletBtns = S.padletAuto
-      ? `<button type="button" id="btn-padlet-post" class="py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-display text-lg shadow">${posted ? "📌 패들릿에 다시 올리기" : "📌 패들릿에 바로 올리기"}</button>
-         <button type="button" id="btn-padlet-open" class="py-3 rounded-2xl bg-white border-2 border-fuchsia-300 text-fuchsia-900 font-extrabold text-sm">🔗 우리 반 패들릿 열어 보기</button>`
-      : `<button type="button" id="btn-padlet-copy" class="py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-display text-lg shadow sm:col-span-2">📋 내용 복사하고 패들릿 열기</button>`;
     const help = S.padletAuto
-      ? "<strong>[바로 올리기]</strong>를 누르면 아래 내용이 우리 반 패들릿에 글로 올라가요. 수료증 사진은 패들릿을 열어 내 글에 첨부할 수 있어요."
-      : "① <strong>사진 저장</strong> → ② <strong>내용 복사하고 패들릿 열기</strong> → ③ 패들릿에서 <strong>＋</strong>를 누르고 글 칸을 길게 눌러 <strong>붙여넣기</strong>, 저장한 사진도 첨부해요.";
+      ? "아래 <strong>[📌 바로 올리기]</strong>를 누르면 이 내용이 우리 반 패들릿에 글로 올라가요. 수료증 사진은 패들릿을 열어 내 글에 첨부할 수 있어요."
+      : "① 아래 <strong>[📸 사진 저장]</strong> → ② <strong>[📋 내용 복사하고 패들릿 열기]</strong> → ③ 패들릿에서 <strong>＋</strong>를 누르고 글 칸을 길게 눌러 <strong>붙여넣기</strong>, 저장한 사진도 첨부해요.";
     return `
-      <div class="bg-white rounded-3xl border-2 border-emerald-400 p-4 space-y-3">
+      <div id="cert-box" class="bg-white rounded-3xl border-2 border-emerald-400 p-4 space-y-3">
         <div class="text-sm font-extrabold text-forest">🏆 나의 수료증</div>
         <canvas id="cert-canvas" width="1200" height="850" class="w-full rounded-2xl border border-emerald-200"></canvas>
-        <button type="button" id="btn-cert-dl" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display text-lg shadow">📸 수료증 사진 저장</button>
         <div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-extrabold text-fuchsia-900">📌 패들릿에 올릴 내용</span>${posted ? '<span class="px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-[11px] font-extrabold">올림 완료 ✓</span>' : ""}</div>
           <div class="text-xs sm:text-sm text-gray-800 bg-white rounded-xl p-3 border border-fuchsia-100 leading-relaxed"><strong>${esc(p.subject)}</strong><br>${esc(p.body).replace(/\n/g, "<br>")}</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${padletBtns}</div>
           <p class="text-[11px] sm:text-xs text-gray-600 font-semibold leading-relaxed">${help}</p>
         </div>
       </div>`;
@@ -665,6 +751,14 @@
     $("note-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-note]"); if (!b) return; if (S.note === "missions") [1, 2, 3].forEach(readFields); S.note = b.dataset.note; renderNote(); });
 
     const nb = $("note-body");
+    $("note-foot").addEventListener("click", (e) => {
+      if (e.target.closest("#btn-secret-done")) { finishSecret(); return; }
+      if (e.target.closest("#btn-cert-dl")) { downloadCert(); return; }
+      if (e.target.closest("#btn-padlet-copy")) { copyAndOpen(); return; }
+      if (e.target.closest("#btn-padlet-post")) { postToPadlet(); return; }
+      if (e.target.closest("#btn-padlet-open")) { openPadlet(); return; }
+      if (e.target.closest("#btn-cert-view")) { S.note = "secret"; renderNote(); setTimeout(() => { const c = $("cert-box"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); }
+    });
     nb.addEventListener("input", (e) => {
       const f = e.target.closest("[data-field]");
       if (f) { const [n, k] = f.dataset.field.split(":"); tab().m[n][k] = f.value; save(); }
@@ -697,6 +791,17 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.prog) refreshConfig(); });
   }
 
+  async function probeCoach() {
+    if (!/^https?:/.test(location.protocol)) return false;
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch("/api/coach", { signal: ctl.signal }); clearTimeout(tm);
+      if (!r.ok) return false;
+      const j = await r.json().catch(() => ({}));
+      return Boolean(j.ai);
+    } catch (_) { return false; }
+  }
+
   async function init() {
     // 선생님 QR로 들어오면 패들릿 주소를 이 디벗에 저장하고 주소창을 깔끔하게 정리
     try {
@@ -709,6 +814,7 @@
     $("stu-mascot").innerHTML = mascot("w-9 h-9");
     bind();
     await Store.detect();
+    S.coach = await probeCoach();
     $("in-num").max = NUMBERS[NUMBERS.length - 1];
     $("badge-mode").textContent = modeBadge();
     try {

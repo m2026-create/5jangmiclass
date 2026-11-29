@@ -5,13 +5,13 @@
 //    이 서버는 학생의 자유로운 질문에 '정답 없이 질문으로' 답하는 일만 합니다.
 //
 //  Vercel 환경 변수
-//    ANTHROPIC_API_KEY (필수)  CLAUDE_MODEL (선택, 기본 claude-haiku-4-5)
+//    ANTHROPIC_API_KEY (필수)  CLAUDE_MODEL (선택, 기본 claude-haiku-5-5)
 //    MAX_CHAT          (선택, 학생 1명 전체 메시지 수, 기본 80)
 //    + db.js와 같은 Supabase 변수
 // =====================================================================
 import { readBody, dbReady, sb, verifyStudent } from "./_lib.js";
 
-const DEFAULT_MODEL = "claude-haiku-4-5";
+const DEFAULT_MODEL = "claude-haiku-5-5";
 const MAX_USER_CHARS = 400;
 const MAX_HISTORY = 12;
 

@@ -1,7 +1,7 @@
 -- 충암이 v2 : Supabase > SQL Editor 에 붙여 넣고 [Run]
 -- 학생 계정(선생님이 대시보드에서 만듦)과 활동 기록
 create table if not exists public.chungam_students (
-  number       integer primary key check (number between 1 and 40),
+  number       integer primary key check (number between 1 and 99),
   code         text    not null check (code ~ '^[0-9]{4}$'),
   progress     jsonb   not null default '{}'::jsonb,
   chat_count   integer not null default 0,

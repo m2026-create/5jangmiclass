@@ -6,7 +6,7 @@
   "use strict";
   const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, ls, ss, toast, confirmBox, mascot, chan, readLocal, writeLocal, randCode, Store, normalize, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, NUMBERS, numbersLabel } = window.CG;
 
-  const S = { t: { pin: null, students: [], unit: ls.get("chungam_t_unit", "green"), view: "monitor", filter: "all", sel: null, font: "large", board: 1, timer: null, lastCount: -1, padlet: "", boardId: "", keySet: false, showCodes: false } };
+  const S = { t: { pin: null, students: [], unit: ORDER.includes(ls.get("chungam_t_unit", "")) ? ls.get("chungam_t_unit", "") : ORDER[0], view: "monitor", filter: "all", sel: null, font: "large", board: 1, timer: null, lastCount: -1, padlet: "", boardId: "", keySet: false, showCodes: false } };
   function show(view) { ["v-landing", "v-teacher"].forEach((v) => $(v).classList.toggle("hidden", v !== view)); if (view !== "v-teacher") stopPolling(); }
 
   async function onTeacherSubmit(e) {
@@ -74,6 +74,7 @@
 
   function renderTeacherChrome() {
     $("t-mascot").innerHTML = mascot("w-9 h-9");
+    $("t-unit-tabs").classList.toggle("hidden", ORDER.length < 2);
     $("t-unit-tabs").innerHTML = ORDER.map((id) => `<button type="button" data-tunit="${id}" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition ${S.t.unit === id ? "bg-white text-forest shadow" : "text-emerald-200 hover:bg-emerald-800"}">${TABS[id].emoji} ${TABS[id].pages}</button>`).join("");
     document.querySelectorAll(".tview-btn").forEach((b) => { b.className = "tview-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition " + (b.dataset.tview === S.t.view ? "bg-white text-forest shadow" : "text-emerald-200 hover:bg-emerald-800"); });
     $("t-monitor").classList.toggle("hidden", S.t.view !== "monitor");
@@ -152,7 +153,7 @@
       const sel = (cv.sel || []).slice().sort((a, b) => a - b).map((x) => CIRCLED[x]).join(" ") || "-";
       return `<div class="p-3 rounded-2xl bg-white border border-emerald-200 space-y-1">
         <div class="flex items-center justify-between text-xs"><span class="font-extrabold text-emerald-800">미션 ${n} · ${esc(md.page)}</span><span class="flex gap-1">${badge(mv.st)}${badge(cv.st, "clue")}</span></div>
-        ${ans}<p class="text-[11px] text-gray-500">🖍️ 고른 단서: ${sel} · 💡 힌트 ${t.hint[n] || 0}단계 · 확인 ${mv.tries || 0}번</p></div>`;
+        ${ans}<p class="text-[11px] text-gray-500">🖍️ 고른 단서: ${sel} · 💡 힌트 ${t.hint[n] || 0}단계 · 확인 ${mv.tries || 0}번${mv.soft ? ' · <b class="text-amber-700">⚠️ 세 번째 확인에서 자동 통과(선생님 확인)</b>' : ""}</p></div>`;
     }).join("") + (t.secret.tip ? `<div class="p-3 rounded-2xl bg-sky-50 border-2 border-sky-300"><div class="text-xs font-extrabold text-sky-800">🚀 나만의 추론 비법</div><p class="text-sm text-sky-950 font-bold break-keep">“${esc(t.secret.tip)}”</p></div>` : "");
   }
 

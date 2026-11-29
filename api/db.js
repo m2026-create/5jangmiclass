@@ -76,7 +76,16 @@ export default async function handler(req, res) {
 
     // ---------- 학생 ----------
     if (op === "login") {
-      const v = await verifyStudent(body.number, body.code);
+      // 계정 없이 번호만으로 입장: 처음 들어온 번호는 자동으로 만들어요
+      const num = validNumber(body.number);
+      if (!num) return res.status(400).json({ error: "bad_number" });
+      const ex = await getStudent(num);
+      if (!ex) {
+        await sb(`/chungam_students?on_conflict=number`, { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: { number: num, code: "0000", progress: {}, updated_at: 0 } });
+      } else if (ex.code !== "0000" || Number(ex.locked_until) > 0) {
+        await sb(`/chungam_students?number=eq.${num}`, { method: "PATCH", body: { code: "0000", fail_count: 0, locked_until: 0 } });
+      }
+      const v = await verifyStudent(num, "0000");
       if (!v.ok) return res.status(401).json(v);
       return res.status(200).json({ ok: true, progress: v.row.progress || {} });
     }
@@ -133,12 +142,11 @@ export default async function handler(req, res) {
       }
 
       if (op === "t_create_accounts") {
-        const from = validNumber(body.from) || 1;
-        const to = validNumber(body.to) || MAX_STUDENTS;
+        const wanted = Array.isArray(body.numbers) ? body.numbers.map(validNumber).filter(Boolean).slice(0, 60) : [];
         const rows = await sb(`/chungam_students?select=number`);
         const have = new Set((rows || []).map((r) => r.number));
         const created = [];
-        for (let n = from; n <= to; n++) if (!have.has(n)) created.push({ number: n, code: randomCode(), progress: {}, updated_at: 0 });
+        for (const n of new Set(wanted)) if (!have.has(n)) created.push({ number: n, code: randomCode(), progress: {}, updated_at: 0 });
         if (created.length) await sb(`/chungam_students`, { method: "POST", prefer: "return=minimal", body: created });
         return res.status(200).json({ ok: true, created: created.map((c) => c.number) });
       }

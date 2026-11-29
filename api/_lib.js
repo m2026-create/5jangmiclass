@@ -51,7 +51,7 @@ export function randomCode() {
 
 export function validNumber(n) {
   const num = Number(n);
-  return Number.isInteger(num) && num >= 1 && num <= MAX_STUDENTS ? num : null;
+  return Number.isInteger(num) && num >= 1 && num <= 99 ? num : null;
 }
 
 export function validCode(c) {
