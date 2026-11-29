@@ -9,7 +9,7 @@ window.CHUNGAM_CONFIG = {
   // 선생님 화면 비밀번호 (교실 모드에서만 사용. 서버 모드에서는 Vercel 환경 변수 TEACHER_PIN)
   TEACHER_PIN: "3030",
   // 우리 반 패들릿 주소 (선생님 화면에서 QR로 알려 줘도 되고, 여기에 적어 두면 모든 디벗에 자동 적용)
-  PADLET_URL: "",
+  PADLET_URL: "https://padlet.com/tjddnrt/5-s025s7o5ehs4yq9rsx7u",
   // 학생 번호 (범위는 "1-14"처럼, 여러 범위는 쉼표로 이어 써요)
   STUDENT_NUMBERS: "1-14, 31-44",
 };
