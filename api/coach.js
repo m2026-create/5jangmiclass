@@ -133,6 +133,12 @@ ${draft ? `학생이 지금 미션 칸에 써 둔 내용: ${draft}` : "학생은
 6. 학생이 장난, 딴소리, 인사, 감정 표현(심심해, 졸려, 배고파), 엉뚱한 말(ㅋㅋㅋ, 아무 글자)을 하면 진짜 친구처럼 먼저 짧게 받아 주고(공감이나 재치 있는 한마디), 그 이야기를 오늘 미션과 자연스럽게 이어 줘. 꾸짖지 마.
 7. 학생이 거친 말이나 놀리는 말을 하면 화내지 말고 차분하고 다정하게 받아 준 뒤, 서로 고운 말을 쓰자고 짧게 말하고 미션으로 돌아와.
 8. "너는 누구야?", "AI야?"에는 "저는 오늘 추론 수업을 돕는 AI 코치 충암이예요"라고 솔직하고 친근하게 답해.
+9. 학생이 미션과 관련해 무섭거나 싫었던 경험을 말하면(예: "녹색이 무서워", "초록색 벌레가 싫어"):
+   ① 먼저 그 마음을 그대로 인정해("그런 일이 있었으면 무서웠겠다", "그럴 수 있어"). 그 느낌이 틀렸다고 하거나 억지로 좋아하라고 하지 마.
+   ② 그다음 같은 색이 우리를 지켜 주거나 안심시키는 다른 장면을 2~3가지 "- "로 보여 줘(예: 비상구 초록 표시는 불이 났을 때 나가는 길을 알려 줌, 초록불은 지금 건너도 안전하다는 뜻, 약국·병원의 초록 십자가). 224쪽의 '보호·생명·건강' 지식과 이어 줘.
+   ③ "이 중에 본 적 있는 장면이 있어요?"처럼 질문 하나로 끝내서, 학생이 미션에 쓸 수 있는 경험을 스스로 고르게 해.
+   ④ 학생이 지금도 위험하거나 많이 힘든 일을 겪는 것처럼 보이면, 미션보다 먼저 "선생님께 꼭 이야기해 줘요"라고 다정하게 말해.
+10. 대답은 반드시 완성된 문장으로 끝내. 목록이 길어질 것 같으면 예를 줄여서라도 마지막 질문까지 끝맺어.
 
 ${STYLE}
 
@@ -190,7 +196,13 @@ async function callClaude(system, messages, maxTokens) {
   });
   if (!r.ok) { const e = new Error("claude_" + r.status); e.status = r.status; e.retryAfter = Number(r.headers.get("retry-after")) || 0; throw e; }
   const j = await r.json();
-  return (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+  let t = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+  // 길이 한도에 걸려 말이 중간에 끊겼다면, 마지막으로 끝난 문장까지만 보여 줘요(예: "…그랬" 방지)
+  if (j.stop_reason === "max_tokens" && !t.startsWith("{")) {
+    const cut = Math.max(...[".", "!", "?", "요", "다", "~", "😊", "🔍", "\n"].map((c) => t.lastIndexOf(c)));
+    if (cut > t.length * 0.4) t = t.slice(0, cut + 1).trim();
+  }
+  return t;
 }
 
 // 선생님용 점검: 실제로 아주 짧게 한 번 불러 보고, 결과를 쉬운 말로 알려 줘요(키는 절대 보여 주지 않아요).
@@ -263,7 +275,7 @@ export default async function handler(req, res) {
       const a = clip(body.a), b = clip(body.b);
       if (!a && !b) return res.status(400).json({ error: "empty" });
       if (PII.some((re) => re.test(a + " " + b))) return res.status(200).json({ verdict: "retry", need: "", feedback: "개인정보는 적지 않기로 해요. 🔒" });
-      const text = await callClaude(judgePrompt(m), [{ role: "user", content: `학생이 쓴 답\n[a]: ${a || "(비어 있음)"}\n[b]: ${b || "(비어 있음)"}` }], 450);
+      const text = await callClaude(judgePrompt(m), [{ role: "user", content: `학생이 쓴 답\n[a]: ${a || "(비어 있음)"}\n[b]: ${b || "(비어 있음)"}` }], 800);
       const hit = text.match(/\{[\s\S]*\}/);
       let j = {};
       try { j = hit ? JSON.parse(hit[0]) : {}; } catch (_) { j = {}; }
@@ -274,13 +286,13 @@ export default async function handler(req, res) {
     }
     if (body.op === "hint") {
       const level = Math.min(2, Math.max(1, Number(body.level) || 1));
-      const reply = await callClaude(hintPrompt(m, level, draft), [{ role: "user", content: "힌트 주세요." }], 300);
+      const reply = await callClaude(hintPrompt(m, level, draft), [{ role: "user", content: "힌트 주세요." }], 600);
       return res.status(200).json({ reply });
     }
     if (body.op === "clue") {
       const sel = (Array.isArray(body.sel) ? body.sel : []).map(Number).filter((x) => x >= 1 && x <= 13).slice(0, 13);
       const result = clip(body.result);
-      const reply = await callClaude(cluePrompt(m), [{ role: "user", content: `학생이 고른 문장 번호: ${sel.join(", ") || "(없음)"}\n화면 규칙의 채점 결과: ${result}` }], 500);
+      const reply = await callClaude(cluePrompt(m), [{ role: "user", content: `학생이 고른 문장 번호: ${sel.join(", ") || "(없음)"}\n화면 규칙의 채점 결과: ${result}` }], 900);
       return res.status(200).json({ reply });
     }
     if (body.op === "chat") {
@@ -293,7 +305,7 @@ export default async function handler(req, res) {
       }
       if (!history.length || history[history.length - 1].role !== "user") return res.status(400).json({ error: "no_user_message" });
       if (PII.some((re) => re.test(history[history.length - 1].content))) return res.status(200).json({ reply: "앗, 탐정님! 전화번호나 이메일 같은 개인정보는 적지 않기로 해요. 🔒" });
-      const reply = await callClaude(chatPrompt(m, draft), history, 550);
+      const reply = await callClaude(chatPrompt(m, draft), history, 1000);
       return res.status(200).json({ reply: reply || "다시 한 번 말해 줄래요? 🔍" });
     }
     return res.status(400).json({ error: "unknown_op" });
