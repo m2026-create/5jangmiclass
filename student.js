@@ -17,13 +17,18 @@
   function save(immediate) {
     if (!S.prog || !S.number) return;
     S.prog.lastSeen = now();
-    ORDER.forEach((id) => { const t = S.prog.tabs[id]; if (t.msgs.length > 40) t.msgs = t.msgs.slice(-40); });
+    ORDER.forEach((id) => { const t = S.prog.tabs[id]; if (t.msgs.length > 80) t.msgs = t.msgs.slice(-80); });
     $("save-pill").textContent = "저장 중…"; $("save-pill").className = "px-2 py-0.5 rounded-full text-[11px] font-bold text-sky-600";
     const n = S.number, c = S.code, p = S.prog;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       let ok = false;
       try { ok = await Store.save(n, c, p); } catch (_) { ok = false; }
+      if (ok === "reset") {
+        toast("🔄 선생님이 기록을 처음으로 되돌렸어요. 새로 시작해요!");
+        S.number = null; setTimeout(() => location.reload(), 1400);
+        return;
+      }
       $("save-pill").textContent = ok ? "저장됨" : "저장 실패 · 다시 시도해요";
       $("save-pill").className = "px-2 py-0.5 rounded-full text-[11px] font-bold " + (ok ? "text-gray-400" : "text-rose-600 bg-rose-50");
       if (!ok && S.number === n) setTimeout(() => save(), 4000);

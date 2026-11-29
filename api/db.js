@@ -10,7 +10,7 @@
 //    MAX_STUDENTS               (선택) 기본 28
 // =====================================================================
 import {
-  readBody, dbReady, sb, randomCode, validNumber, validCode, getStudent,
+  readBody, dbReady, dbKind, store, randomCode, validNumber, validCode, getStudent,
   verifyStudent, teacherOk, MAX_STUDENTS,
 } from "./_lib.js";
 
@@ -23,20 +23,8 @@ function cleanProgress(p) {
   return JSON.stringify(p).length > MAX_PROGRESS_BYTES ? null : p;
 }
 
-async function getConfig() {
-  const rows = await sb(`/chungam_config?select=key,value`);
-  const out = {};
-  (rows || []).forEach((r) => { out[r.key] = r.value; });
-  return out;
-}
-
-async function setConfig(key, value) {
-  await sb(`/chungam_config?on_conflict=key`, {
-    method: "POST",
-    prefer: "resolution=merge-duplicates,return=minimal",
-    body: { key, value: value == null ? "" : String(value) },
-  });
-}
+const getConfig = () => store.getConfig();
+const setConfig = (k, v) => store.setConfig(k, v);
 
 // 패들릿 공개 API (유료 패들릿 계정의 API 키 필요). JSON:API 형식.
 async function padletFetch(path, key, { method = "GET", body } = {}) {
@@ -65,6 +53,24 @@ export default async function handler(req, res) {
   if (op === "ping") {
     return res.status(200).json({ ok: true, db: dbReady(), ai: Boolean(process.env.ANTHROPIC_API_KEY), maxStudents: MAX_STUDENTS });
   }
+  // 선생님용 점검: 실시간 서버(Supabase) 설정이 제대로 되었는지 쉬운 말로 알려 줘요(키는 보여 주지 않아요).
+  if (op === "health") {
+    if (!dbReady()) {
+      return res.status(200).json({ ok: false, check: "no_db", msg: "공유 저장소가 연결되지 않아 지금은 교실 모드예요. 기록이 기기마다 따로 저장되어, 다른 기기나 선생님 화면에서 보이지 않아요. Vercel의 Storage에서 Redis(Upstash)를 만들어 이 프로젝트에 연결하고 Redeploy 해 주세요." });
+    }
+    const kind = dbKind() === "redis" ? "Redis" : "Supabase";
+    try { await store.ping(); } catch (e) {
+      const st = Number(e.status || String(e.message || "").replace(/\D/g, "")) || 0;
+      const msg = dbKind() === "redis"
+        ? (st === 401 ? "Redis 토큰이 맞지 않아요. Vercel Storage에서 이 프로젝트에 다시 연결(Connect)하고 Redeploy 해 주세요." : "Redis 저장소에 닿지 않아요. Vercel Storage에서 저장소가 이 프로젝트에 연결되어 있는지 확인하고 Redeploy 해 주세요.")
+        : (st === 401 || st === 403 ? "Supabase 키가 맞지 않아요. service_role 키(anon 키 아님)를 넣고 Redeploy 해 주세요."
+          : st === 404 || st === 400 ? "Supabase에 표가 없어요. SQL Editor에 supabase.sql 내용을 붙여 넣고 Run 해 주세요."
+          : "Supabase 주소에 닿지 않아요. SUPABASE_URL을 확인하고 Redeploy 해 주세요.");
+      return res.status(200).json({ ok: false, check: "db_error_" + (st || "net"), msg });
+    }
+    if (!process.env.TEACHER_PIN) return res.status(200).json({ ok: false, check: "no_pin", msg: `${kind} 저장소는 연결됐지만 TEACHER_PIN이 없어요. Vercel 환경 변수에 TEACHER_PIN(선생님 화면 비밀번호)을 넣고 Redeploy 해 주세요.` });
+    return res.status(200).json({ ok: true, check: "ok", msg: `공유 저장소(${kind})가 잘 연결되어 있어요. 어느 기기로 들어가도 같은 기록이 보이고, 선생님 화면에 학생 채팅이 실시간으로 보여요. (이미 열려 있던 화면은 새로고침해 주세요.)` });
+  }
   if (!dbReady()) return res.status(503).json({ error: "db_not_configured" });
 
   try {
@@ -81,21 +87,30 @@ export default async function handler(req, res) {
       if (!num) return res.status(400).json({ error: "bad_number" });
       const ex = await getStudent(num);
       if (!ex) {
-        await sb(`/chungam_students?on_conflict=number`, { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: { number: num, code: "0000", progress: {}, updated_at: 0 } });
+        await store.create({ number: num, code: "0000", progress: {}, updated_at: 0 });
       } else if (ex.code !== "0000" || Number(ex.locked_until) > 0) {
-        await sb(`/chungam_students?number=eq.${num}`, { method: "PATCH", body: { code: "0000", fail_count: 0, locked_until: 0 } });
+        await store.patch(num, { code: "0000", fail_count: 0, locked_until: 0 });
       }
       const v = await verifyStudent(num, "0000");
       if (!v.ok) return res.status(401).json(v);
-      return res.status(200).json({ ok: true, progress: v.row.progress || {} });
+      const prog = Object.assign({}, v.row.progress || {}); delete prog.resetAt;
+      return res.status(200).json({ ok: true, progress: prog, session: Date.now() });
     }
 
     if (op === "save") {
       const v = await verifyStudent(body.number, body.code);
+      // 선생님이 기록을 초기화한 뒤에는, 그 전에 열려 있던 화면이 옛 기록을 다시 덮어쓰지 못하게 막아요
+      if (!v.ok && v.error === "no_account") return res.status(409).json({ error: "reset" });
       if (!v.ok) return res.status(401).json(v);
+      const session = Number(body.session) || 0;
+      if (session) {
+        const cfg = await getConfig();
+        const resetAt = Math.max(Number((v.row.progress || {}).resetAt) || 0, Number(cfg.reset_at) || 0);
+        if (resetAt > session) return res.status(409).json({ error: "reset" });
+      }
       const progress = cleanProgress(body.progress);
       if (!progress) return res.status(413).json({ error: "too_large" });
-      await sb(`/chungam_students?number=eq.${v.row.number}`, { method: "PATCH", body: { progress, updated_at: Date.now() } });
+      await store.patch(v.row.number, { progress, updated_at: Date.now() });
       return res.status(200).json({ ok: true });
     }
 
@@ -120,7 +135,7 @@ export default async function handler(req, res) {
         console.error("padlet post", r.status, JSON.stringify(r.data).slice(0, 300));
         return res.status(502).json({ error: r.status === 401 || r.status === 403 ? "padlet_auth" : "padlet_failed" });
       }
-      await sb(`/chungam_students?number=eq.${v.row.number}`, { method: "PATCH", body: { padlet_posts: (Number(v.row.padlet_posts) || 0) + 1 } });
+      await store.patch(v.row.number, { padlet_posts: (Number(v.row.padlet_posts) || 0) + 1 });
       return res.status(200).json({ ok: true });
     }
 
@@ -132,7 +147,7 @@ export default async function handler(req, res) {
       if (op === "t_verify") return res.status(200).json({ ok: true });
 
       if (op === "t_list") {
-        const rows = await sb(`/chungam_students?select=number,code,progress,updated_at,chat_count&order=number.asc`);
+        const rows = await store.list();
         const cfg = await getConfig();
         const students = (rows || []).map((r) => ({ number: r.number, code: r.code, progress: r.progress || {}, updated_at: r.updated_at || 0, chat_count: r.chat_count || 0 }));
         return res.status(200).json({
@@ -143,11 +158,11 @@ export default async function handler(req, res) {
 
       if (op === "t_create_accounts") {
         const wanted = Array.isArray(body.numbers) ? body.numbers.map(validNumber).filter(Boolean).slice(0, 60) : [];
-        const rows = await sb(`/chungam_students?select=number`);
+        const rows = await store.list();
         const have = new Set((rows || []).map((r) => r.number));
         const created = [];
         for (const n of new Set(wanted)) if (!have.has(n)) created.push({ number: n, code: randomCode(), progress: {}, updated_at: 0 });
-        if (created.length) await sb(`/chungam_students`, { method: "POST", prefer: "return=minimal", body: created });
+        for (const c of created) await store.create(c);
         return res.status(200).json({ ok: true, created: created.map((c) => c.number) });
       }
 
@@ -156,20 +171,29 @@ export default async function handler(req, res) {
         const code = validCode(body.code);
         if (!num || !code) return res.status(400).json({ error: "bad_input" });
         const exists = await getStudent(num);
-        if (exists) await sb(`/chungam_students?number=eq.${num}`, { method: "PATCH", body: { code, fail_count: 0, locked_until: 0 } });
-        else await sb(`/chungam_students`, { method: "POST", prefer: "return=minimal", body: { number: num, code, progress: {}, updated_at: 0 } });
+        if (exists) await store.patch(num, { code, fail_count: 0, locked_until: 0 });
+        else await store.create({ number: num, code, progress: {}, updated_at: 0 });
         return res.status(200).json({ ok: true });
       }
 
       if (op === "t_delete_account") {
         const num = validNumber(body.number);
         if (!num) return res.status(400).json({ error: "bad_input" });
-        await sb(`/chungam_students?number=eq.${num}`, { method: "DELETE" });
+        await store.del(num);
+        return res.status(200).json({ ok: true });
+      }
+
+      // 한 학생의 기록만 처음으로 (테스트 기록 지우기)
+      if (op === "t_reset_student") {
+        const num = validNumber(body.number);
+        if (!num) return res.status(400).json({ error: "bad_input" });
+        await store.patch(num, { progress: { resetAt: Date.now() }, chat_count: 0, padlet_posts: 0, updated_at: Date.now() });
         return res.status(200).json({ ok: true });
       }
 
       if (op === "t_clear_progress") {
-        await sb(`/chungam_students?number=gte.0`, { method: "PATCH", body: { progress: {}, chat_count: 0, padlet_posts: 0, updated_at: 0 } });
+        await store.clearAll();
+        await store.setConfig("reset_at", String(Date.now()));
         return res.status(200).json({ ok: true });
       }
 

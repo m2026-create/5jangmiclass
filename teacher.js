@@ -319,18 +319,24 @@
   }
 
 
-  // AI 코치 점검: 실제로 짧게 한 번 불러 보고 결과를 알려 줘요(키는 보여 주지 않아요).
+  // 연결 점검: AI 코치(Claude)와 실시간 서버(Supabase)를 한 번에 확인해요(키는 보여 주지 않아요).
   async function checkAI() {
-    const b = $("t-btn-ai"); b.disabled = true; b.textContent = "🤖 점검 중…";
-    let out;
-    try {
+    const b = $("t-btn-ai"); b.disabled = true; b.textContent = "🩺 점검 중…";
+    const get = async (fn) => { try { return await fn(); } catch (_) { return null; } };
+    const ai = await get(async () => {
       const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
       const r = await fetch("/api/coach?check=1", { cache: "no-store", signal: ctl.signal }); clearTimeout(tm);
-      out = r.status === 404 ? { check: "missing", msg: "api/coach.js 파일이 배포되지 않았어요. 깃허브의 api 폴더 안에 coach.js가 있는지 확인하고 다시 배포해 주세요." } : await r.json();
-    } catch (_) { out = { check: "net", msg: "서버에 닿지 않아요. 인터넷 연결을 확인하거나, 배포된 주소(https://…vercel.app)에서 열었는지 확인해 주세요." }; }
-    b.disabled = false; b.textContent = "🤖 AI 코치 점검";
-    const ok = out && out.check === "ok";
-    confirmBox({ icon: ok ? "🟢" : "🟡", title: ok ? "AI 코치가 잘 연결되어 있어요" : "AI 코치가 아직 연결되지 않았어요", msg: (out && out.msg) || "", ok: "확인", onOk: () => {} });
+      return r.status === 404 ? { check: "missing", msg: "api/coach.js 파일이 배포되지 않았어요. 깃허브 api 폴더 안에 coach.js가 있는지 확인해 주세요." } : r.json();
+    }) || { check: "net", msg: "서버에 닿지 않아요. 배포된 주소(https://…vercel.app)에서 열었는지 확인해 주세요." };
+    const db = await get(async () => {
+      const r = await fetch("/api/db", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "health" }) });
+      return r.status === 404 ? { ok: false, msg: "api/db.js 파일이 배포되지 않았어요." } : r.json();
+    }) || { ok: false, msg: "실시간 서버 점검에 실패했어요." };
+    b.disabled = false; b.textContent = "🩺 연결 점검";
+    const aiOk = ai && ai.check === "ok", dbOk = db && db.ok;
+    const mode = Store.mode === "server" ? "지금 이 화면: ☁️ 실시간 모드" : "지금 이 화면: 🟢 교실 모드" + (dbOk ? " → 새로고침하면 실시간 모드로 바뀌어요" : "");
+    confirmBox({ icon: aiOk && dbOk ? "🟢" : "🩺", title: "연결 점검 결과",
+      msg: `🤖 AI 코치: ${aiOk ? "정상" : "확인 필요"} — ${(ai && ai.msg) || ""}\n\n☁️ 실시간 서버(학생 채팅 보기): ${dbOk ? "정상" : "확인 필요"} — ${(db && db.msg) || ""}\n\n${mode}`, ok: "확인", onOk: () => {} });
   }
 
   function bind() {
@@ -340,6 +346,11 @@
     $("t-btn-mock").addEventListener("click", injectMock);
     $("t-btn-settings").addEventListener("click", openSettings);
     $("t-btn-ai").addEventListener("click", checkAI);
+    $("t-btn-reset-one").addEventListener("click", () => {
+      const n = S.t.sel; if (!n) return;
+      confirmBox({ icon: "🗑️", title: `${n}번 기록을 처음으로 되돌릴까요?`, msg: "이 학생의 미션·채팅·수료증 기록이 모두 지워져요. 열려 있던 학생 화면도 새로 시작해요.", ok: "초기화",
+        onOk: async () => { const ok = await Store.tResetOne(S.t.pin, n).catch(() => false); toast(ok ? `${n}번 기록을 초기화했어요.` : "초기화하지 못했어요."); S.t.lastCount = -1; await pollOnce(); } });
+    });
     $("t-unit-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tunit]"); if (!b) return; S.t.unit = b.dataset.tunit; ls.set("chungam_t_unit", S.t.unit); S.t.lastCount = -1; renderTeacherChrome(); renderTeacher(); });
     document.querySelectorAll(".tview-btn").forEach((b) => b.addEventListener("click", () => { S.t.view = b.dataset.tview; renderTeacherChrome(); }));
     $("t-filters").addEventListener("click", (e) => { const b = e.target.closest("[data-tfilter]"); if (b) { S.t.filter = b.dataset.tfilter; renderTeacher(); } });

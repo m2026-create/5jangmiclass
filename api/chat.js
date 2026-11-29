@@ -9,7 +9,7 @@
 //    MAX_CHAT          (선택, 학생 1명 전체 메시지 수, 기본 80)
 //    + db.js와 같은 Supabase 변수
 // =====================================================================
-import { readBody, dbReady, sb, verifyStudent } from "./_lib.js";
+import { readBody, dbReady, store, verifyStudent } from "./_lib.js";
 
 const DEFAULT_MODEL = "claude-haiku-5-5";
 const MAX_USER_CHARS = 400;
@@ -107,7 +107,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ reply: "앗, 탐정님! 전화번호나 이메일 같은 개인정보는 적지 않기로 해요. 🔒 그 부분은 빼고 다시 보내 줄래요?" });
     }
 
-    await sb(`/chungam_students?number=eq.${v.row.number}`, { method: "PATCH", body: { chat_count: used + 1 } });
+    await store.patch(v.row.number, { chat_count: used + 1 });
 
     const system = [COMMON, TAB_FACTS[tab], "# 지금 학생이 풀고 있는 미션", MISSIONS[tab][mission]].join("\n\n");
     const upstream = await fetch("https://api.anthropic.com/v1/messages", {

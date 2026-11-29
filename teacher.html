@@ -90,7 +90,7 @@
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="t-btn-mock" type="button" class="hidden px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold">✨ 가상 학생 체험</button>
           
-          <button id="t-btn-ai" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-extrabold">🤖 AI 코치 점검</button>
+          <button id="t-btn-ai" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-extrabold">🩺 연결 점검</button>
           <button id="t-btn-settings" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">📌 패들릿 연결 · 설정</button>
           <button id="t-btn-lock" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold">🔒 잠그기</button>
         </div>
@@ -124,6 +124,7 @@
             <div class="flex items-center gap-2 flex-wrap">
               <h2 id="t-spot-name" class="font-display text-xl sm:text-2xl">1번 탐정</h2>
               <div id="t-spot-pills" class="flex items-center gap-1.5 flex-wrap"></div>
+              <button id="t-btn-reset-one" type="button" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-rose-500 text-xs font-extrabold">🗑️ 이 학생 기록 초기화</button>
             </div>
             <div class="flex items-center gap-1.5">
               <div id="t-font" class="flex items-center bg-emerald-900/90 border border-emerald-600 rounded-xl p-0.5 text-xs font-extrabold"></div>
@@ -216,9 +217,9 @@
         </div>
         <p id="padlet-msg" class="hidden"></p>
         <div class="bg-white rounded-2xl border-2 border-rose-200 p-4 space-y-2.5">
-          <div class="text-sm font-extrabold text-rose-900">3. 🗑️ 활동 기록 비우기</div>
-          <p class="text-xs text-gray-600">계정(번호·코드)은 그대로 두고, 모든 학생의 미션·채팅·수료증 기록만 지워요. 리허설 뒤 본 수업 전에 쓰면 좋아요.</p>
-          <button id="btn-clear-all" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">모든 활동 기록 비우기</button>
+          <div class="text-sm font-extrabold text-rose-900">3. 🗑️ 테스트 기록 초기화</div>
+          <p class="text-xs text-gray-600">모든 학생의 미션·채팅·수료증 기록을 지워 처음 상태로 만들어요. 연습 뒤 본 수업 전에 눌러 주세요. 열려 있던 학생 화면도 저절로 새로 시작해요.</p>
+          <button id="btn-clear-all" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">모든 학생 기록 초기화</button>
         </div>
         <div id="set-local-pin" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-4 space-y-2.5">
           <div class="text-sm font-extrabold text-indigo-950">4. 🔐 체험 모드 비밀번호 바꾸기</div>
@@ -237,7 +238,7 @@
     <div class="w-full max-w-sm bg-white rounded-3xl border-2 border-emerald-300 shadow-2xl p-6 text-center pop">
       <div id="cf-icon" class="text-4xl mb-2">⚠️</div>
       <h3 id="cf-title" class="font-display text-2xl text-gray-900">확인해 주세요</h3>
-      <p id="cf-msg" class="text-sm text-gray-600 mt-1.5 leading-relaxed"></p>
+      <p id="cf-msg" class="text-sm text-gray-600 mt-1.5 leading-relaxed" style="white-space:pre-line;text-align:left"></p>
       <div class="mt-5 grid grid-cols-2 gap-2.5">
         <button id="cf-cancel" type="button" class="py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm">취소</button>
         <button id="cf-ok" type="button" class="py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">확인</button>

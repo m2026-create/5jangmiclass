@@ -151,7 +151,7 @@ window.CG = (function () {
       code = ENTRY_CODE;
       if (this.mode === "server") {
         const r = await api("/api/db", { op: "login", number: n, code });
-        if (r.ok) return { ok: true, progress: r.data.progress || {} };
+        if (r.ok) { this.session = r.data.session || Date.now(); return { ok: true, progress: r.data.progress || {} }; }
         return { ok: false, error: (r.data && r.data.error) || "server", left: r.data && r.data.left, wait: r.data && r.data.wait };
       }
       if (!this.isValid(n)) return { ok: false, error: "bad_number" };
@@ -159,7 +159,11 @@ window.CG = (function () {
       return { ok: true, progress: (a && a.progress) || {} };
     },
     async save(n, code, progress) {
-      if (this.mode === "server") return (await api("/api/db", { op: "save", number: n, code, progress })).ok;
+      if (this.mode === "server") {
+        const r = await api("/api/db", { op: "save", number: n, code, progress, session: this.session || 0 });
+        if (r.status === 409) return "reset";
+        return r.ok;
+      }
       const d = readLocal();
       d.accounts[n] = { code: codeFor(n), progress, updated_at: now() };
       writeLocal(d);
@@ -207,9 +211,13 @@ window.CG = (function () {
       if (this.mode === "server") return (await api("/api/db", { op: "t_delete_account", pin, number: n })).ok;
       const d = readLocal(); delete d.accounts[n]; writeLocal(d); return true;
     },
+    async tResetOne(pin, n) {
+      if (this.mode === "server") return (await api("/api/db", { op: "t_reset_student", pin, number: n })).ok;
+      const d = readLocal(); if (d.accounts[n]) { d.accounts[n].progress = {}; d.accounts[n].updated_at = 0; } writeLocal(d); return true;
+    },
     async tClear(pin) {
       if (this.mode === "server") return (await api("/api/db", { op: "t_clear_progress", pin })).ok;
-      const d = readLocal(); Object.values(d.accounts).forEach((a) => { a.progress = {}; a.updated_at = now(); }); writeLocal(d); return true;
+      const d = readLocal(); Object.values(d.accounts).forEach((a) => { a.progress = {}; a.updated_at = 0; }); writeLocal(d); return true;
     },
     async tSetPadlet(pin, cfg) {
       if (this.mode === "server") { const r = await api("/api/db", Object.assign({ op: "t_set_padlet", pin }, cfg)); return { ok: r.ok, error: r.data && r.data.error }; }
