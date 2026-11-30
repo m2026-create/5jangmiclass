@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>추론 방탈출 · 모둠 현황판</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+<style>
+  :root{--ink:#22302a;--paper:#fffaf0;--green:#0f7a55;--green2:#13a06f;--mint:#e3f6ec;--amber:#f4b740;--amber2:#fff1cc;--rose:#e2546b;--rose2:#ffe3e8;--line:#2a3b33}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:#2b2622;min-height:100dvh}
+  .disp{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+  button,input{font-family:inherit}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 20px;background:#1e1a17;color:#fff}
+  header h1{margin:0;font-size:clamp(22px,2.6vw,32px)}
+  .pill{background:#ffffff1a;border:1px solid #ffffff33;border-radius:999px;padding:5px 12px;font-size:15px;font-weight:700}
+  .pill.ok{background:#13a06f33;border-color:#13a06f;color:#b6f5d6}
+  .pill.bad{background:#e2546b33;border-color:#e2546b;color:#ffd0d8}
+  .hbtn{border:0;border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px;cursor:pointer;background:#fff;color:var(--ink)}
+  .hbtn.amber{background:var(--amber)}
+  main{max-width:1500px;margin:0 auto;padding:16px 20px 30px;display:grid;gap:16px}
+  .podium{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .pod{background:var(--paper);border:4px solid var(--line);border-radius:22px;padding:14px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 6px 0 #000}
+  .pod .m{font-size:clamp(40px,4.6vw,60px);line-height:1}
+  .pod .n{font-family:"Jua",sans-serif;font-size:clamp(26px,3vw,40px)}
+  .pod .t{font-size:clamp(15px,1.5vw,19px);font-weight:800;color:#5d6b64}
+  .pod.empty{opacity:.45}
+  .lanes{display:grid;gap:10px}
+  .lane{background:var(--paper);border:3px solid var(--line);border-radius:20px;padding:12px 16px;display:grid;grid-template-columns:120px 1fr 260px;gap:14px;align-items:center;box-shadow:0 4px 0 #000}
+  .lane.esc{background:linear-gradient(90deg,#fff6d8,#e9fbef)}
+  .lane.idle{opacity:.55}
+  .lane.stuck{outline:4px solid var(--rose);outline-offset:2px}
+  .gname{font-family:"Jua",sans-serif;font-size:clamp(24px,2.4vw,32px);display:flex;flex-direction:column;line-height:1.1}
+  .gname small{font-family:"Gowun Dodum",sans-serif;font-size:14px;font-weight:800;color:#5d6b64;margin-top:4px}
+  .track{position:relative;height:64px}
+  .rail{position:absolute;left:24px;right:24px;top:50%;height:10px;transform:translateY(-50%);background:#e6dcc6;border-radius:99px;overflow:hidden}
+  .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--green2),var(--green));border-radius:99px;transition:width .8s ease}
+  .cps{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center}
+  .cp{width:48px;height:48px;border-radius:50%;background:#fff;border:3px solid #cfc3a8;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative;z-index:1;transition:.3s}
+  .cp.on{border-color:var(--green);background:var(--mint);transform:scale(1.06)}
+  .cp.now{box-shadow:0 0 0 5px #f4b74088}
+  .cp span{position:absolute;top:100%;margin-top:2px;font-size:12px;font-weight:800;white-space:nowrap;color:#5d6b64}
+  .stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .st{background:#fff;border:2px solid #d9cfb8;border-radius:12px;padding:4px 10px;font-size:15px;font-weight:800;white-space:nowrap}
+  .st.big{font-family:"Jua",sans-serif;font-weight:400;font-size:20px;background:var(--amber2);border-color:var(--amber)}
+  .st.rank{background:var(--green);color:#fff;border-color:var(--green);font-family:"Jua",sans-serif;font-weight:400;font-size:20px}
+  .st.warn{background:var(--rose2);border-color:var(--rose);color:#a3263b}
+  .panel{background:var(--paper);border:3px solid var(--line);border-radius:20px;padding:14px 18px;display:none}
+  .panel.on{display:block}
+  .panel h3{margin:0 0 8px;font-size:24px}
+  .ans{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .ans div{background:#fff;border:2px solid #d9cfb8;border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.55}
+  .ans b.h{font-family:"Jua",sans-serif;font-weight:400;font-size:19px;color:var(--green);display:block}
+  .notice{background:var(--rose2);border:3px solid var(--rose);border-radius:16px;padding:10px 14px;font-weight:800;display:none}
+  .notice.on{display:block}
+  .reset{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .reset input{border:3px solid var(--line);border-radius:12px;padding:8px 10px;font-size:16px;width:160px}
+  .lanes.compact .lane{padding:7px 12px;grid-template-columns:86px 1fr 230px;gap:10px}
+  .lanes.compact .track{height:44px}
+  .lanes.compact .cp{width:34px;height:34px;font-size:16px}
+  .lanes.compact .cp span{display:none}
+  .lanes.compact .gname{font-size:22px}
+  .lanes.compact .st{font-size:13px;padding:3px 7px}
+  .lanes.compact .st.big,.lanes.compact .st.rank{font-size:16px}
+  @media (min-width:1500px){.lanes.compact{grid-template-columns:1fr 1fr}}
+  @media (max-width:980px){.lane{grid-template-columns:1fr}.stats{justify-content:flex-start}.ans{grid-template-columns:1fr 1fr}.podium{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="disp">🗝️ 추론 방탈출 · 모둠 현황판</h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="pill" id="conn">📡 연결 중…</span>
+    <span class="pill" id="count">탈출 0 / 0</span>
+    <button class="hbtn" id="btn-ans" type="button">🔑 정답 보기</button>
+    <button class="hbtn" id="btn-codes" type="button">🔢 모둠 코드</button>
+    <button class="hbtn" id="btn-set" type="button">⚙️ 모둠·찬스 설정</button>
+    <button class="hbtn amber" id="btn-reset" type="button">🔄 현황 초기화</button>
+  </div>
+</header>
+
+<main>
+  <div class="notice" id="notice"></div>
+
+  <div class="panel" id="p-codes">
+    <h3 class="disp">🔢 모둠 입장 코드 (선생님만 보기)</h3>
+    <div class="reset" id="codes-login"><input id="codes-pin" type="password" placeholder="선생님 비밀번호" /><button class="hbtn amber" id="btn-show-codes" type="button">코드 보기</button><span id="codes-msg" style="font-weight:800"></span></div>
+    <div class="ans" id="codes-grid" style="grid-template-columns:repeat(7,1fr);margin-top:10px"></div>
+  </div>
+
+  <div class="panel" id="p-set">
+    <h3 class="disp">⚙️ 모둠·찬스 설정</h3>
+    <p style="margin:0 0 8px">바꾼 설정은 학생들이 <b>게임을 새로 열 때</b> 적용돼요. 선생님 비밀번호(TEACHER_PIN)가 필요해요.</p>
+    <div class="reset">
+      <label style="font-weight:800">모둠 수 <input id="set-groups" type="number" min="2" max="14" value="14" style="width:80px" /></label>
+      <label style="font-weight:800">모둠별 찬스 <input id="set-hints" type="number" min="0" max="10" value="3" style="width:80px" /></label>
+      <input id="set-pin" type="password" placeholder="선생님 비밀번호" />
+      <button class="hbtn amber" id="btn-do-set" type="button">저장</button><span id="set-msg" style="font-weight:800"></span>
+    </div>
+  </div>
+
+  <div class="panel" id="p-reset">
+    <h3 class="disp">🔄 현황 초기화</h3>
+    <p style="margin:0 0 8px">수업 전에 연습한 기록을 지워요. 선생님 비밀번호(TEACHER_PIN)가 필요해요.</p>
+    <div class="reset"><input id="pin" type="password" placeholder="선생님 비밀번호" /><button class="hbtn amber" id="btn-do-reset" type="button">모두 지우기</button><span id="reset-msg" style="font-weight:800"></span></div>
+  </div>
+
+  <div class="panel" id="p-ans">
+    <h3 class="disp">🔑 정답 (선생님만 보기)</h3>
+    <div class="ans">
+      <div><b class="h">🗄️ 자물쇠 1 · 서랍</b>비밀번호 <b>584</b> (하은이 엄마)<br>단서: 갈색 털 손수건 · 강아지 사료 영수증 · ‘아침 산책’ 쪽지</div>
+      <div><b class="h">🗺️ 자물쇠 2 · 지도</b><b>빵집</b><br>손전등을 가방에서 꺼내 책장에 비추기 → 지도에서 빵집 선택</div>
+      <div><b class="h">☎️ 자물쇠 3 · 전화</b><b>ㄴ. 비에 젖어 떠는 콩이를 돌봐 주려고</b><br>단서: 털 알레르기, 먼저 주인을 찾는 전화</div>
+      <div><b class="h">✉️ 자물쇠 4 · 편지</b><b>ㄴ. 고맙고 따뜻한 이웃</b><br>단서 문장 <b>③·⑤·⑥</b> 중 2개 이상 (④는 참고, ①·②는 오답)</div>
+    </div>
+  </div>
+
+  <div class="podium" id="podium"></div>
+  <div class="lanes" id="lanes"></div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var GROUPS=14, HINTS=3;              // 선생님이 ⚙️ 설정에서 바꾸면 서버 값으로 바뀌어요
+  var CPS=[["🚪","시작"],["🗄️","서랍"],["🗺️","지도"],["☎️","전화"],["✉️","편지"],["🏆","탈출"]];
+  var stageSeen={};                   // 모둠별로 진행이 마지막으로 바뀐 시각 (막힌 모둠 찾기)
+  var demo=false, serverNow=0, clientAt=0;
+
+  function mmss(ms){ var s=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+  function nowS(){ return serverNow ? serverNow+(Date.now()-clientAt) : Date.now(); }
+
+  function render(groups){
+    var keys=Object.keys(groups).map(Number);
+    var n=Math.max(GROUPS, keys.length?Math.max.apply(null,keys):0);
+    var esc=keys.map(function(k){return groups[k];}).filter(function(g){return g.escapedAt;}).sort(function(a,b){return a.escapedAt-b.escapedAt;});
+    var rankOf={}; esc.forEach(function(g,i){rankOf[g.g]=i+1;});
+    var started=keys.filter(function(k){return groups[k].startedAt;}).length;
+    $("count").textContent="탈출 "+esc.length+" / "+started+"모둠";
+
+    var medals=["🥇","🥈","🥉"];
+    $("podium").innerHTML=[0,1,2].map(function(i){
+      var g=esc[i];
+      if(!g) return '<div class="pod empty"><span class="m">'+medals[i]+'</span><div><div class="n">'+(i+1)+'등</div><div class="t">아직 없어요</div></div></div>';
+      return '<div class="pod"><span class="m">'+medals[i]+'</span><div><div class="n">'+g.g+'모둠</div><div class="t">⏱ '+mmss(g.escapedAt-g.startedAt)+' · 💡 찬스 '+g.hints+'</div></div></div>';
+    }).join("");
+
+    var html="";
+    for(var k=1;k<=n;k++){
+      var g=groups[k];
+      if(!g){ html+='<div class="lane idle"><div class="gname">'+k+'모둠<small>대기 중</small></div>'+track(-1)+'<div class="stats"><span class="st">아직 시작 전</span></div></div>'; continue; }
+      var stage=g.escapedAt?5:g.stage;
+      var key=k+":"+stage;
+      if(!stageSeen[k] || stageSeen[k].key!==key) stageSeen[k]={key:key,at:Date.now()};
+      var stuck=!g.escapedAt && (Date.now()-stageSeen[k].at)>3*60*1000;
+      var el=(g.escapedAt||nowS())-g.startedAt;
+      var status=g.escapedAt?("🏆 탈출 "+mmss(el)):("진행 "+mmss(el));
+      html+='<div class="lane'+(g.escapedAt?" esc":"")+(stuck?" stuck":"")+'"><div class="gname">'+k+'모둠<small>'+(g.escapedAt?"탈출 성공!":"자물쇠 "+g.stage+"/4")+'</small></div>'+track(stage)+
+        '<div class="stats">'+(rankOf[k]?'<span class="st rank">'+rankOf[k]+'등</span>':'')+'<span class="st big">'+status+'</span>'+
+        '<span class="st">🔎 단서 '+g.clues+'</span><span class="st">💡 찬스 '+g.hints+'/'+HINTS+'</span><span class="st">❌ '+g.wrong+'</span>'+
+        (stuck?'<span class="st warn">🙋 3분째 같은 자물쇠</span>':'')+'</div></div>';
+    }
+    $("lanes").innerHTML=html;
+    $("lanes").classList.toggle("compact", n>8);
+  }
+  function track(stage){
+    var pct=stage<0?0:Math.min(100,stage/5*100);
+    return '<div class="track"><div class="rail"><div class="fill" style="width:'+pct+'%"></div></div><div class="cps">'+
+      CPS.map(function(c,i){var on=stage>=0&&i<=stage;var now=stage>=0&&i===stage&&stage<5;return '<div class="cp'+(on?" on":"")+(now?" now":"")+'">'+c[0]+'<span>'+c[1]+'</span></div>';}).join("")+'</div></div>';
+  }
+
+  function sample(){
+    var t=Date.now();
+    return {1:{g:1,stage:4,clues:9,hints:1,wrong:2,startedAt:t-420000,escapedAt:t-30000},
+            2:{g:2,stage:3,clues:8,hints:0,wrong:1,startedAt:t-400000,escapedAt:0},
+            3:{g:3,stage:4,clues:9,hints:0,wrong:0,startedAt:t-410000,escapedAt:t-90000},
+            4:{g:4,stage:1,clues:5,hints:2,wrong:4,startedAt:t-390000,escapedAt:0},
+            5:{g:5,stage:2,clues:7,hints:1,wrong:1,startedAt:t-395000,escapedAt:0},
+            6:{g:6,stage:0,clues:3,hints:0,wrong:0,startedAt:t-200000,escapedAt:0}};
+  }
+
+  var fails=0;
+  function poll(){
+    fetch("/api/escape?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok){
+        if(j.error==="no_db") throw new Error("no_db");
+        throw new Error(j.error||"err");
+      }
+      fails=0; demo=false; serverNow=j.now||0; clientAt=Date.now();
+      if(j.cfg){ GROUPS=+j.cfg.groups||GROUPS; HINTS=(j.cfg.hints!=null)?+j.cfg.hints:HINTS; if(!$("p-set").classList.contains("on")){ $("set-groups").value=GROUPS; $("set-hints").value=HINTS; } }
+      $("conn").className="pill ok"; $("conn").textContent="📡 실시간 연결됨";
+      $("notice").classList.remove("on");
+      render(j.groups||{});
+    }).catch(function(e){
+      fails++;
+      if(String(e.message)==="no_db"){
+        $("conn").className="pill bad"; $("conn").textContent="⚠️ 공유 저장소 없음";
+        note("공유 저장소(Redis)가 연결되어 있지 않아 모둠 현황을 모을 수 없어요. Vercel의 저장소 연결을 확인해 주세요.");
+      } else if(location.protocol==="file:" || fails>=2){
+        demo=true; $("conn").className="pill bad"; $("conn").textContent="👀 미리보기 (예시 데이터)";
+        note("지금은 서버에 연결되지 않아 <b>예시 데이터</b>로 보여 주고 있어요. 우리 반 사이트(5jangmiclass.vercel.app/escape-board.html)에서 열면 실제 현황이 보여요.");
+        render(sample());
+      }
+    });
+  }
+  function note(t){ $("notice").innerHTML=t; $("notice").classList.add("on"); }
+
+  $("btn-ans").addEventListener("click",function(){ var p=$("p-ans"); p.classList.toggle("on"); this.textContent=p.classList.contains("on")?"🔑 정답 숨기기":"🔑 정답 보기"; });
+  $("btn-codes").addEventListener("click",function(){ var p=$("p-codes"); p.classList.toggle("on"); if(!p.classList.contains("on")) $("codes-grid").innerHTML=""; else setTimeout(function(){$("codes-pin").focus();},50); });
+  $("btn-show-codes").addEventListener("click",function(){
+    var pin=$("codes-pin").value.trim(); if(!pin){ $("codes-msg").textContent="비밀번호를 써 주세요."; return; }
+    fetch("/api/escape",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"codes",pin:pin})}).then(function(r){return r.json();}).then(function(j){
+      if(!j.ok){ $("codes-msg").textContent=j.error==="bad_pin"?"❌ 비밀번호가 맞지 않아요.":"❌ 불러오지 못했어요."; return; }
+      $("codes-msg").textContent=""; $("codes-pin").value="";
+      $("codes-grid").innerHTML=Object.keys(j.codes).map(Number).sort(function(a,b){return a-b;}).map(function(g){return '<div style="text-align:center"><b class="h">'+g+'모둠</b><span style="font-family:Jua,sans-serif;font-size:28px;letter-spacing:3px">'+j.codes[g]+'</span></div>';}).join("");
+    }).catch(function(){ $("codes-msg").textContent="❌ 서버에 연결되지 않았어요."; });
+  });
+  $("btn-set").addEventListener("click",function(){ $("p-set").classList.toggle("on"); $("set-groups").value=GROUPS; $("set-hints").value=HINTS; });
+  $("btn-do-set").addEventListener("click",function(){
+    var pin=$("set-pin").value.trim(); if(!pin){ $("set-msg").textContent="비밀번호를 써 주세요."; return; }
+    fetch("/api/escape",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"config",pin:pin,groups:+$("set-groups").value,hints:+$("set-hints").value})}).then(function(r){return r.json();}).then(function(j){
+      if(j.ok){ GROUPS=j.cfg.groups; HINTS=j.cfg.hints; $("set-msg").textContent="✅ 저장했어요: "+GROUPS+"모둠 · 찬스 "+HINTS+"번"; $("set-pin").value=""; poll(); setTimeout(function(){$("p-set").classList.remove("on");$("set-msg").textContent="";},1800); }
+      else $("set-msg").textContent=j.error==="bad_pin"?"❌ 비밀번호가 맞지 않아요.":"❌ 저장하지 못했어요.";
+    }).catch(function(){ $("set-msg").textContent="❌ 서버에 연결되지 않았어요."; });
+  });
+  $("btn-reset").addEventListener("click",function(){ $("p-reset").classList.toggle("on"); setTimeout(function(){$("pin").focus();},50); });
+  $("btn-do-reset").addEventListener("click",function(){
+    var pin=$("pin").value.trim(); if(!pin){ $("reset-msg").textContent="비밀번호를 써 주세요."; return; }
+    fetch("/api/escape",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"reset",pin:pin})}).then(function(r){return r.json();}).then(function(j){
+      $("reset-msg").textContent=j.ok?"✅ 모두 지웠어요.":(j.error==="bad_pin"?"❌ 비밀번호가 맞지 않아요.":"❌ 지우지 못했어요.");
+      if(j.ok){ $("pin").value=""; stageSeen={}; poll(); setTimeout(function(){$("p-reset").classList.remove("on");$("reset-msg").textContent="";},1500); }
+    }).catch(function(){ $("reset-msg").textContent="❌ 서버에 연결되지 않았어요."; });
+  });
+
+  if(location.hash==="#codes"){ $("p-codes").classList.add("on"); setTimeout(function(){$("codes-pin").focus();},100); }
+  poll(); setInterval(poll, 2000);
+  setInterval(function(){ if(demo) render(sample()); }, 1000);
+})();
+</script>
+</body>
+</html>

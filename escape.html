@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>추론 방탈출 · 사라진 콩이를 찾아라</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+<style>
+  :root{--ink:#22302a;--paper:#fffaf0;--green:#0f7a55;--green2:#13a06f;--mint:#e3f6ec;--amber:#f4b740;--amber2:#fff1cc;--rose:#e2546b;--rose2:#ffe3e8;--sky:#2f7fd1;--sky2:#e2f0ff;--wall:#d9c7a3;--wall2:#cdb68c;--floor:#8a6a48;--line:#2a3b33}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:#2b2622;min-height:100dvh;display:flex;flex-direction:column}
+  .disp{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+  button{font-family:inherit;color:inherit}
+
+  /* 상단 바 */
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#1e1a17;color:#fff;flex-wrap:wrap}
+  .bar .t{display:flex;align-items:center;gap:8px;font-size:18px}
+  .pill{background:#ffffff1a;border:1px solid #ffffff33;border-radius:999px;padding:4px 12px;font-size:15px;font-weight:700}
+  .timer{font-family:"Jua",sans-serif;font-size:24px;background:#000;border-radius:12px;padding:2px 12px;color:#9ff0c4;min-width:92px;text-align:center}
+  .timer.warn{color:#ffb4b4}
+  .bbtn{background:var(--amber);color:var(--ink);border:0;border-radius:12px;padding:7px 12px;font-weight:800;font-size:15px;cursor:pointer}
+  .bbtn.alt{background:#fff}
+  .goal{background:#fff7e0;color:var(--ink);padding:7px 14px;font-weight:800;font-size:clamp(14px,1.6vw,18px);border-bottom:3px solid var(--line);display:flex;gap:8px;align-items:center}
+
+  /* 방 */
+  .wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:10px}
+  .room{position:relative;width:min(100%,calc((100dvh - 190px)*16/9));aspect-ratio:16/9;border:4px solid #000;border-radius:18px;overflow:hidden;background:linear-gradient(var(--wall) 0 64%,var(--floor) 64% 100%);box-shadow:0 10px 30px #0008}
+  .room::before{content:"";position:absolute;inset:0 0 36% 0;background:repeating-linear-gradient(90deg,transparent 0 46px,#0000000d 46px 48px)}
+  .room::after{content:"";position:absolute;left:0;right:0;top:64%;height:8px;background:#5b412a}
+  .win{position:absolute;left:4%;top:8%;width:19%;height:34%;background:#6d8fb0;border:6px solid #f5ecd8;border-radius:6px;overflow:hidden}
+  .win::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;background:#f5ecd8;transform:translateX(-50%)}
+  .rain{position:absolute;inset:-40px 0 0;background:repeating-linear-gradient(105deg,transparent 0 9px,#ffffff55 9px 10px);animation:rain .6s linear infinite}
+  @keyframes rain{to{transform:translateY(40px)}}
+  .desk{position:absolute;left:30%;top:56%;width:38%;height:8%;background:#a5713f;border:3px solid #5b3c1e;border-radius:8px}
+  .desk-body{position:absolute;left:32%;top:63%;width:34%;height:25%;background:#8f5f33;border:3px solid #5b3c1e;border-top:0}
+  .shelf{position:absolute;left:3%;top:46%;width:17%;height:46%;background:#6b4a2c;border:3px solid #3c2715;border-radius:6px;overflow:hidden}
+  .shelf .rows{position:absolute;inset:8px;background:repeating-linear-gradient(#0000 0 30%,#3c2715 30% 33%)}
+  .shelf .dark{position:absolute;inset:0;background:#000d;transition:opacity .6s}
+  .shelf.lit .dark{opacity:0}
+  .shelf .books{position:absolute;inset:10px 8px;display:grid;grid-template-rows:repeat(3,1fr);gap:4px}
+  .shelf .books span{background:linear-gradient(90deg,#c0392b 0 18%,#2e86de 18% 34%,#27ae60 34% 50%,#f39c12 50% 64%,#8e44ad 64% 80%,#16a085 80% 100%);border-radius:3px;margin-bottom:22%}
+  .door{position:absolute;left:80%;top:14%;width:15%;height:72%;background:#7a5230;border:5px solid #3c2715;border-radius:6px 6px 0 0}
+  .door::after{content:"";position:absolute;right:12%;top:52%;width:12px;height:12px;border-radius:50%;background:#f4d35e;box-shadow:0 0 0 3px #3c2715}
+  .door.open{background:#fff8d6;box-shadow:inset 0 0 40px #ffd75e}
+  .board{position:absolute;left:33%;top:9%;width:28%;height:30%;background:#c99a62;border:6px solid #7a5230;border-radius:6px}
+  .board i{position:absolute;width:30%;height:38%;background:#fffdf3;box-shadow:2px 2px 0 #0003;transform:rotate(-3deg)}
+  .board i:nth-child(1){left:6%;top:12%}.board i:nth-child(2){left:36%;top:30%;transform:rotate(2deg)}.board i:nth-child(3){left:66%;top:10%;transform:rotate(-1deg)}
+
+  .obj{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;cursor:pointer;padding:0;transition:transform .15s}
+  .obj .e{font-size:clamp(22px,3.4vw,46px);line-height:1;filter:drop-shadow(0 3px 0 #0004)}
+  .obj .l{font-size:clamp(10px,1.1vw,14px);font-weight:800;background:#fffffff0;border:2px solid var(--line);border-radius:8px;padding:1px 6px;white-space:nowrap}
+  .obj:hover{transform:scale(1.08)}
+  .obj.seen .l{background:#d8f3e6}
+  .obj.locked .l::after{content:" 🔒"}
+  .obj.ring .e{animation:ring .25s ease-in-out infinite}
+  @keyframes ring{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+  .obj.glow .e{animation:glow 1.2s ease-in-out infinite}
+  @keyframes glow{50%{filter:drop-shadow(0 0 12px #ffe680) drop-shadow(0 3px 0 #0004)}}
+  .area{position:absolute;border:0;background:transparent;cursor:pointer}
+  .area:hover{outline:3px dashed #fff8;outline-offset:-3px;border-radius:8px}
+  .area .l{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:clamp(10px,1.1vw,14px);font-weight:800;background:#fffffff0;border:2px solid var(--line);border-radius:8px;padding:1px 6px;white-space:nowrap}
+
+  /* 아래: 가방 + 수첩 */
+  .dock{display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 12px 12px;flex-wrap:wrap}
+  .bag{display:flex;gap:8px;align-items:center;background:#ffffff14;border:2px solid #ffffff33;border-radius:16px;padding:6px 10px;color:#fff}
+  .slot{width:56px;height:56px;border-radius:12px;background:#ffffff22;border:2px dashed #ffffff44;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer}
+  .slot.full{background:#fff;border:3px solid var(--amber)}
+  .slot.sel{box-shadow:0 0 0 4px #ffe066;transform:translateY(-3px)}
+  .msg{flex:1;min-width:240px;max-width:760px;background:var(--paper);border:3px solid var(--line);border-radius:16px;padding:8px 14px;font-size:clamp(14px,1.6vw,18px);font-weight:700;min-height:56px;display:flex;align-items:center}
+
+  /* 모달 */
+  .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+  .modal.on{display:flex}
+  .box{width:min(760px,100%);max-height:92dvh;overflow:auto;background:var(--paper);border:4px solid var(--line);border-radius:24px;box-shadow:0 8px 0 var(--line);padding:22px 24px;animation:pop .2s ease}
+  @keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+  .box h3{margin:0 0 10px;font-size:clamp(22px,2.6vw,30px)}
+  .box p{font-size:clamp(16px,1.8vw,20px);line-height:1.65;margin:8px 0}
+  .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .btn{font-family:"Jua",sans-serif;font-size:20px;border:0;border-radius:14px;padding:10px 20px;cursor:pointer;background:var(--green);color:#fff;box-shadow:0 4px 0 #0a5a3e}
+  .btn.g{background:#fff;color:var(--ink);border:3px solid var(--line);box-shadow:0 4px 0 var(--line)}
+  .btn:disabled{opacity:.45}
+  .clue{background:#fff;border:3px solid var(--line);border-radius:16px;padding:12px 16px;margin:10px 0;font-size:clamp(16px,1.8vw,20px);line-height:1.55}
+  .kind{display:inline-block;font-family:"Jua",sans-serif;border-radius:999px;padding:2px 10px;font-size:15px;margin-right:6px}
+  .kind.c{background:var(--amber2);color:#8a5a00}
+  .kind.k{background:var(--mint);color:var(--green)}
+  .kind.e{background:var(--sky2);color:var(--sky)}
+  .kind.n{background:var(--rose2);color:var(--rose)}
+  .people{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .person{background:#fff;border:3px solid var(--line);border-radius:16px;padding:12px;text-align:center;font-size:clamp(14px,1.6vw,18px);line-height:1.5}
+  .person .f{font-size:40px}
+  .person .tel{font-family:"Jua",sans-serif;font-size:18px;background:var(--amber2);border-radius:8px;padding:2px 8px;display:inline-block;margin-top:4px}
+  .keypad{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .kd{display:flex;gap:8px}
+  .kd span{width:58px;height:70px;background:#111;color:#9ff0c4;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:"Jua",sans-serif;font-size:40px}
+  .keys{display:grid;grid-template-columns:repeat(3,70px);gap:8px}
+  .keys button{height:56px;border-radius:12px;border:3px solid var(--line);background:#fff;font-family:"Jua",sans-serif;font-size:26px;cursor:pointer;box-shadow:0 3px 0 var(--line)}
+  .keys button:active{transform:translateY(2px);box-shadow:none}
+  .shake{animation:shake .4s}
+  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+  .opts{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .opt{display:flex;gap:12px;align-items:center;text-align:left;border:3px solid var(--line);background:#fff;border-radius:16px;padding:11px 14px;font-size:clamp(16px,1.8vw,20px);font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--line)}
+  .opt .lt{font-family:"Jua",sans-serif;width:38px;height:38px;flex:none;border-radius:10px;background:var(--amber2);display:flex;align-items:center;justify-content:center;font-size:22px}
+  .opt.bad{background:var(--rose2);border-color:var(--rose)}
+  .opt.good{background:var(--mint);border-color:var(--green)}
+  .fb{border-radius:14px;padding:10px 14px;margin-top:10px;font-size:clamp(15px,1.7vw,19px);line-height:1.55;border:3px dashed var(--rose);background:var(--rose2);display:none}
+  .fb.on{display:block}
+  .fb.good{border-color:var(--green);background:var(--mint)}
+  .map{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .place{background:#fff;border:3px solid var(--line);border-radius:16px;padding:12px;text-align:center;cursor:pointer;box-shadow:0 3px 0 var(--line);font-size:clamp(14px,1.6vw,18px);line-height:1.5}
+  .place .f{font-size:44px}
+  .place.bad{background:var(--rose2);border-color:var(--rose)}
+  .place.good{background:var(--mint);border-color:var(--green)}
+  .tiles{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+  .tile{font-family:"Jua",sans-serif;font-size:22px;border:3px solid var(--line);background:#fff;border-radius:14px;padding:8px 16px;cursor:pointer;box-shadow:0 3px 0 var(--line)}
+  .tile.used{opacity:.3}
+  .spell{font-size:clamp(18px,2vw,24px);font-weight:800;line-height:2;text-align:center}
+  .blank{display:inline-block;min-width:130px;border-bottom:4px solid var(--line);margin:0 6px;font-family:"Jua",sans-serif;color:var(--green);cursor:pointer}
+  .sum{background:#fff;border:3px solid var(--line);border-radius:16px;padding:12px 16px;margin:10px 0;font-size:clamp(15px,1.7vw,19px);line-height:1.7}
+  .sum b.s{font-family:"Jua",sans-serif;font-weight:400;color:var(--green)}
+  .frame{background:var(--amber2);border:3px solid var(--line);border-radius:16px;padding:14px 16px;font-size:clamp(17px,1.9vw,22px);line-height:1.9}
+  .frame input{font:inherit;font-weight:800;border:0;border-bottom:3px solid var(--line);background:transparent;width:min(100%,360px);padding:0 4px}
+  .grp{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px}
+  .grp button{font-size:19px !important;padding:8px 4px !important}
+  .codein{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .codein input{font-family:"Jua",sans-serif;font-size:34px;letter-spacing:10px;text-align:center;width:200px;border:3px solid var(--line);border-radius:14px;padding:6px 10px}
+  .cerr{color:#b42840;font-weight:800;text-align:center;min-height:24px;margin-top:6px}
+  .grp button{font-family:"Jua",sans-serif;font-size:22px;padding:10px;border:3px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
+  .grp button.sel{background:var(--green);color:#fff}
+  .note-list .clue{margin:8px 0}
+  .confetti{position:fixed;top:-20px;font-size:26px;pointer-events:none;animation:fall linear forwards;z-index:30}
+  @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+  @media (max-width:700px){.people,.map{grid-template-columns:1fr}.grp{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="t disp">🕵️ 추론 방탈출 <span class="pill" id="grp-pill">모둠</span></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span class="pill" id="stage-pill">자물쇠 0/4</span>
+    <span class="timer" id="timer">10:00</span>
+    <button class="bbtn" id="btn-note" type="button">📒 탐정 수첩</button>
+    <button class="bbtn alt" id="btn-hint" type="button">💡 찬스 <span id="hint-left">3</span></button>
+  </div>
+</div>
+<div class="goal"><span>🎯</span><span id="goal">방 안의 물건을 눌러 단서를 모아요.</span></div>
+
+<div class="wrap">
+  <div class="room" id="room">
+    <div class="win"><div class="rain"></div></div>
+    <div class="board"><i></i><i></i><i></i></div>
+    <div class="shelf" id="shelf"><div class="books"><span></span><span></span><span></span></div><div class="dark"></div></div>
+    <div class="door" id="door"></div>
+    <div class="desk"></div><div class="desk-body"></div>
+
+    <button class="area" data-o="board" style="left:33%;top:9%;width:28%;height:30%"><span class="l">📌 메모판</span></button>
+    <button class="area" data-o="shelf" style="left:3%;top:46%;width:17%;height:46%"><span class="l">📚 책장</span></button>
+    <button class="area" data-o="door" style="left:80%;top:14%;width:15%;height:72%"><span class="l">🚪 탈출문</span></button>
+    <button class="area" data-o="win" style="left:4%;top:8%;width:19%;height:34%"><span class="l">🪟 창문</span></button>
+
+    <button class="obj" data-o="umbrella" style="left:69%;top:62%"><span class="e">☂️</span><span class="l">우산꽂이</span></button>
+    <button class="obj" data-o="hanky" style="left:35%;top:47%"><span class="e">🧣</span><span class="l">손수건</span></button>
+    <button class="obj" data-o="receipt" style="left:45%;top:47%"><span class="e">🧾</span><span class="l">영수증</span></button>
+    <button class="obj" data-o="phone" style="left:56%;top:46%"><span class="e">☎️</span><span class="l">전화기</span></button>
+    <button class="obj locked" data-o="drawer" style="left:44%;top:70%"><span class="e">🗄️</span><span class="l">책상 서랍</span></button>
+    <button class="obj" data-o="trash" style="left:23%;top:80%"><span class="e">🗑️</span><span class="l">휴지통</span></button>
+    <button class="obj" data-o="plant" style="left:73%;top:30%"><span class="e">🪴</span><span class="l">화분</span></button>
+  </div>
+</div>
+
+<div class="dock">
+  <div class="bag"><span class="disp">🎒 가방</span><div class="slot" id="slot0"></div><div class="slot" id="slot1"></div></div>
+  <div class="msg" id="msg">탐정 사무소에 갇혔다! 탐정님이 남긴 사건을 풀어야 문이 열린다.</div>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){return document.getElementById(id);};
+  var LIMIT = 10*60;
+  var S = { grp:null, start:0, stage:1, wrong:0, s4:false, seen:{}, notes:[], bag:[], sel:null, hints:3, used:0, lit:false, drawer:false, s2:false, s3:false, phone:false, done:false, tick:null, sums:{} };
+
+  /* ---------- 공통 ---------- */
+  function say(t){ $("msg").innerHTML = t; }
+  function goal(t){ $("goal").innerHTML = t; }
+  function modal(html, acts){
+    $("box").innerHTML = html + (acts===false ? "" : '<div class="acts">' + (acts || '<button class="btn" data-close>닫기</button>') + '</div>');
+    $("modal").classList.add("on"); $("box").scrollTop=0;
+  }
+  function close(){ $("modal").classList.remove("on"); }
+  $("modal").addEventListener("click", function(e){ if(e.target.id==="modal" || e.target.closest("[data-close]")) close(); });
+  function clueHtml(c){ return '<div class="clue"><span class="kind '+c.k+'">'+({c:"단서",k:"지식",e:"경험",n:"새 단서"})[c.k]+'</span>'+c.t+'</div>'; }
+  function addNote(id, k, t){ if(S.seen["n_"+id]) return; S.seen["n_"+id]=1; S.notes.push({k:k,t:t}); flashNote(); report(); }
+  function flashNote(){ var b=$("btn-note"); b.style.transform="scale(1.15)"; setTimeout(function(){b.style.transform="";},250); }
+  function mark(o){ var el=document.querySelector('[data-o="'+o+'"]'); if(el) el.classList.add("seen"); }
+  function solvedN(){ return (S.drawer?1:0)+(S.s2?1:0)+(S.s3?1:0)+(S.s4?1:0); }
+  function stagePill(){ $("stage-pill").textContent="자물쇠 "+solvedN()+"/4"; report(); }
+  function bagRender(){
+    [0,1].forEach(function(i){
+      var s=$("slot"+i), it=S.bag[i];
+      s.className="slot"+(it?" full":"")+(it&&S.sel===it.id?" sel":"");
+      s.textContent=it?it.e:""; s.title=it?it.n:"";
+    });
+  }
+  function addBag(id,e,n){ S.bag.push({id:id,e:e,n:n}); bagRender(); }
+  [0,1].forEach(function(i){ $("slot"+i).addEventListener("click", function(){
+    var it=S.bag[i]; if(!it) return;
+    S.sel = S.sel===it.id ? null : it.id; bagRender();
+    say(S.sel ? it.e+" <b>"+it.n+"</b>을(를) 꺼냈어요. 쓸 곳을 눌러 보세요!" : "가방에 다시 넣었어요.");
+  }); });
+  function confetti(){ var em=["🎉","🎊","⭐","🐶","🥐"]; for(var i=0;i<34;i++){(function(i){setTimeout(function(){var s=document.createElement("span");s.className="confetti";s.textContent=em[i%em.length];s.style.left=Math.random()*100+"vw";s.style.animationDuration=(2.2+Math.random()*1.8)+"s";document.body.appendChild(s);setTimeout(function(){s.remove();},4500);},i*55);})(i);} }
+
+  /* ---------- 대시보드로 진행 상황 보내기 (모둠 번호·진행도만, 이름 없음) ---------- */
+  var repT=null;
+  function report(now){
+    if(!S.grp || !S.start) return;
+    clearTimeout(repT);
+    repT=setTimeout(function(){
+      var d={stage:solvedN(), clues:S.notes.length, hints:S.used, wrong:S.wrong, startedAt:S.start, escapedAt:S.escapedAt||0};
+      try{ fetch("/api/escape",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"update",g:S.grp,code:S.code,d:d}),keepalive:true}).catch(function(){}); }catch(_){}
+    }, now?0:400);
+  }
+  function miss(){ S.wrong++; report(); }
+
+  /* ---------- 타이머 ---------- */
+  function fmt(sec){ var a=Math.abs(sec); return (sec<0?"+":"")+String(Math.floor(a/60)).padStart(2,"0")+":"+String(a%60).padStart(2,"0"); }
+  function tick(){
+    var el=Math.floor((Date.now()-S.start)/1000), left=LIMIT-el;
+    $("timer").textContent = left>=0 ? fmt(left) : fmt(left);
+    $("timer").classList.toggle("warn", left<=60);
+    if(left===0) say("⏰ 시간이 다 됐어요! 그래도 끝까지 풀어 볼까요? (지금부터는 넘긴 시간이 표시돼요)");
+  }
+
+  /* ---------- 단서 ---------- */
+  var CL = {
+    umbrella:{k:"c",t:"☂️ <b>젖은 우산</b> — 오늘 아침 의뢰인이 꽂아 두고 갔다. 아침에 비가 왔다."},
+    hanky:{k:"c",t:"🧣 <b>의뢰인이 두고 간 손수건</b> — <b>갈색 동물 털</b>이 잔뜩 묻어 있다."},
+    receipt:{k:"c",t:"🧾 <b>영수증</b> — ‘별빛동물병원 · <b>강아지 사료</b> 2kg’"},
+    trash:{k:"c",t:"🗑️ <b>구겨진 쪽지</b> — “<b>아침 산책 시간</b>이라 먼저 갈게요! 꼭 찾아 주세요.”"},
+    letter:{k:"c",t:"✉️ <b>의뢰서</b> — “어젯밤 비가 쏟아질 때 우리 강아지 <b>콩이</b>가 사라졌어요. 콩이는 <b>고소한 빵 냄새</b>를 제일 좋아해요.”"},
+    book:{k:"k",t:"📗 <b>강아지 백과</b> — 강아지는 사람보다 <b>냄새를 훨씬 잘 맡아서</b>, 좋아하는 냄새를 멀리서도 따라간다."},
+    allergy:{k:"c",t:"📌 <b>메모판</b> — 빵집 이 아저씨는 <b>동물 털 알레르기</b>가 있다."},
+    call:{k:"n",t:"☎️ <b>걸려 온 전화</b> — “빵집이에요. 어젯밤 비에 흠뻑 젖어 떨던 갈색 강아지가 가게 뒷문에 있길래 <b>안에 들여놓았어요</b>. 주인을 아시나요?”"}
+  };
+
+  /* ---------- 물건 누르기 ---------- */
+  var room=$("room");
+  room.addEventListener("click", function(e){
+    var b=e.target.closest("[data-o]"); if(!b || S.done) return;
+    var o=b.dataset.o;
+    if(!S.start) return;
+    var h=OBJ[o]; if(h) h(b);
+  });
+
+  var OBJ = {
+    win:function(){ say("🪟 비가 주룩주룩 내리고 있다. 어젯밤부터 계속 내렸나 봐."); },
+    plant:function(){ say("🪴 화분이다. 흙이 촉촉할 뿐, 특별한 건 없다."); mark("plant"); },
+    umbrella:function(){ mark("umbrella"); addNote("umbrella","c",CL.umbrella.t); modal("<h3 class='disp'>☂️ 우산꽂이</h3>"+clueHtml(CL.umbrella)); say("단서를 찾았어요! 📒 탐정 수첩에 저장했어요."); },
+    hanky:function(){ mark("hanky"); addNote("hanky","c",CL.hanky.t); modal("<h3 class='disp'>🧣 손수건</h3>"+clueHtml(CL.hanky)); say("단서를 찾았어요! 📒 탐정 수첩에 저장했어요."); },
+    receipt:function(){ mark("receipt"); addNote("receipt","c",CL.receipt.t); modal("<h3 class='disp'>🧾 영수증</h3>"+clueHtml(CL.receipt)); say("단서를 찾았어요! 📒 탐정 수첩에 저장했어요."); },
+    trash:function(){ mark("trash"); addNote("trash","c",CL.trash.t); modal("<h3 class='disp'>🗑️ 휴지통</h3><p>휴지통 속에 구겨진 쪽지가 있다. 펼쳐 보니…</p>"+clueHtml(CL.trash)); say("단서를 찾았어요! 📒 탐정 수첩에 저장했어요."); },
+    board:function(){
+      mark("board"); addNote("allergy","c",CL.allergy.t);
+      modal("<h3 class='disp'>📌 메모판</h3><p>탐정님의 메모: <b>“오늘 아침 의뢰인은 이 세 사람 중 한 명. 의뢰인 전화번호 끝 세 자리가 서랍 비밀번호!”</b></p>"+
+        '<div class="people">'+
+        '<div class="person"><div class="f">🌷</div><b>꽃집 김 할아버지</b><br>고양이 두 마리와 산다.<br>매일 아침 가게 문을 일찍 연다.<div class="tel">☎ …-217</div></div>'+
+        '<div class="person"><div class="f">👩</div><b>하은이 엄마</b><br>매일 아침 공원을 산책한다.<br>동물병원 근처에 산다.<div class="tel">☎ …-584</div></div>'+
+        '<div class="person"><div class="f">🥐</div><b>빵집 이 아저씨</b><br>동물 털 알레르기가 있다.<br>새벽부터 빵을 굽는다.<div class="tel">☎ …-903</div></div>'+
+        "</div><p class='muted' style='font-size:16px'>💭 손수건, 영수증, 쪽지… 모은 단서와 무엇이 이어질까?</p>");
+      say("메모판을 봤어요. 의뢰인이 누구인지 추론하면 서랍이 열려요!");
+    },
+    drawer:function(){
+      if(S.drawer){ say("🗄️ 서랍은 이미 열었어요."); return; }
+      keypad();
+    },
+    shelf:function(){
+      if(S.lit){ openShelf(); return; }
+      if(S.sel==="flash"){
+        S.lit=true; $("shelf").classList.add("lit"); S.sel=null; bagRender();
+        say("🔦 손전등을 비추자 책장 안이 보여요!"); setTimeout(openShelf, 500); return;
+      }
+      if(S.bag.some(function(x){return x.id==="flash";})) say("📚 너무 어두워요. 🎒 가방 속 <b>손전등</b>을 눌러 꺼낸 다음, 책장을 눌러 보세요!");
+      else say("📚 책장 안이 너무 어두워서 아무것도 안 보여요. <b>빛</b>이 필요해요.");
+    },
+    phone:function(){
+      if(!S.s2){ say("☎️ 조용한 전화기다. 아직은 울리지 않는다."); return; }
+      if(!S.phone){
+        S.phone=true; document.querySelector('[data-o="phone"]').classList.remove("ring"); mark("phone");
+        addNote("call","n",CL.call.t);
+      }
+      stage3();
+    },
+    door:function(){
+      if(S.done) return;
+      if(!S.s3){ say("🚪 문이 잠겨 있다. 문에 쓰인 글: <b>“사건을 모두 풀면 마지막 편지가 도착한다.”</b>"); $("door").classList.add("shake"); setTimeout(function(){$("door").classList.remove("shake");},400); return; }
+      letter();
+    }
+  };
+
+  /* ---------- 자물쇠 1: 서랍 ---------- */
+  function keypad(){
+    var code="";
+    modal('<h3 class="disp">🗄️ 책상 서랍 · 비밀번호 3자리</h3><p>의뢰인의 전화번호 끝 세 자리를 누르세요.</p><div class="keypad" id="kp"><div class="kd"><span id="k0">-</span><span id="k1">-</span><span id="k2">-</span></div><div class="keys">'+
+      [1,2,3,4,5,6,7,8,9].map(function(n){return '<button type="button" data-k="'+n+'">'+n+'</button>';}).join("")+
+      '<button type="button" data-k="c">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" style="background:#13a06f;color:#fff">확인</button></div></div>',
+      '<button class="btn g" data-close>닫기</button>');
+    function draw(){ for(var i=0;i<3;i++) $("k"+i).textContent = code[i] || "-"; }
+    $("kp").addEventListener("click", function(e){
+      var b=e.target.closest("[data-k]"); if(!b) return;
+      var k=b.dataset.k;
+      if(k==="c") code=code.slice(0,-1);
+      else if(k==="ok"){
+        if(code==="584") return solve1();
+        var why = code==="217" ? "김 할아버지는 <b>고양이</b>를 키워요. 영수증은 무슨 사료였지요?" : code==="903" ? "빵집 아저씨는 <b>동물 털 알레르기</b>가 있어요. 털이 잔뜩 묻은 손수건과 맞을까요?" : "메모판의 세 사람 번호 중에서 골라 보세요.";
+        $("kp").classList.add("shake"); setTimeout(function(){var k=$("kp"); if(k) k.classList.remove("shake");},400);
+        say("❌ 딸깍… 열리지 않아요. " + why); code=""; miss();
+      } else if(code.length<3) code+=k;
+      draw();
+    });
+  }
+  function solve1(){
+    S.drawer=true; stagePill();
+    var d=document.querySelector('[data-o="drawer"]'); d.classList.remove("locked"); d.classList.add("seen");
+    addNote("letter","c",CL.letter.t);
+    addBag("flash","🔦","손전등");
+    S.sums[1]={c:"젖은 우산, 갈색 털 손수건, 강아지 사료 영수증, ‘아침 산책’ 쪽지", k:"강아지를 키우면 사료를 사고 매일 산책을 시킨다", r:"의뢰인은 강아지를 키우는 하은이 엄마다"};
+    modal('<h3 class="disp">🔓 서랍이 열렸다!</h3><div class="sum">🔍 <b class="s">추론 1</b><br><span class="kind c">단서</span>'+S.sums[1].c+'<br><span class="kind k">경험·지식</span>'+S.sums[1].k+'<br>➡️ <b>'+S.sums[1].r+'</b></div><p>서랍 안에서 두 가지를 찾았다!</p>'+clueHtml(CL.letter)+'<div class="clue">🔦 <b>손전등</b> — 가방에 넣었다.</div>',
+      '<button class="btn" data-close>좋아! 계속 ▶</button>');
+    goal("자물쇠 2 · 사라진 <b>콩이</b>는 어디에 있을까? 어두운 곳을 살펴봐요.");
+    say("🔓 서랍을 열었어요! 🎒 가방에 <b>손전등</b>이 생겼어요.");
+  }
+
+  /* ---------- 자물쇠 2: 책장 → 지도 ---------- */
+  function openShelf(){
+    mark("shelf"); addNote("book","k",CL.book.t);
+    if(S.s2){ modal('<h3 class="disp">📚 책장</h3>'+clueHtml(CL.book)+'<div class="clue">🗺️ 동네 지도는 이미 살펴봤어요.</div>'); return; }
+    modal('<h3 class="disp">📚 책장 속에서 찾은 것</h3>'+clueHtml(CL.book)+
+      '<p><b>🗺️ 동네 지도</b> — 사무소 근처 세 곳에 탐정님의 메모가 붙어 있다. <b>콩이는 어디에 있을까?</b> 눌러서 골라요.</p>'+
+      '<div class="map" id="map">'+
+      '<div class="place" data-p="park"><div class="f">🌳</div><b>공원</b><br>콩이가 늘 산책하던 곳.<br>어젯밤 비로 <b>발자국이 모두 지워졌다</b>.</div>'+
+      '<div class="place" data-p="bakery"><div class="f">🥐</div><b>빵집</b><br>새벽부터 고소한 냄새가 난다.<br><b>뒷문 앞에 작은 발자국</b>이 찍혀 있다.</div>'+
+      '<div class="place" data-p="flower"><div class="f">🌷</div><b>꽃집</b><br>꽃향기가 가득하다.<br>문 앞을 <b>고양이 두 마리</b>가 지키고 있다.</div>'+
+      '</div><div class="fb" id="fb2"></div>', '<button class="btn g" data-close>닫기</button>');
+    $("map").addEventListener("click", function(e){
+      var p=e.target.closest("[data-p]"); if(!p || S.s2) return;
+      var k=p.dataset.p, fb=$("fb2");
+      [].forEach.call($("map").children,function(x){x.classList.remove("bad","good");});
+      if(k==="bakery"){
+        p.classList.add("good"); fb.className="fb on good";
+        fb.innerHTML="✅ <b>추론 성공!</b> 콩이는 빵 냄새를 좋아하고(단서), 강아지는 냄새를 잘 맡아 따라간다(지식). 빵집 뒷문 앞의 발자국까지 딱 맞아요!";
+        solve2();
+      } else {
+        p.classList.add("bad"); fb.className="fb on"; miss();
+        fb.innerHTML = k==="park" ? "🤔 늘 산책하던 곳이지만, 발자국이 지워져 <b>단서가 없어요</b>. 의뢰서에서 콩이가 좋아하는 것은 무엇이었지요?" : "🤔 꽃향기는 콩이가 좋아하는 냄새일까요? 고양이가 지키는 곳에 강아지가 갔을지도 생각해 봐요.";
+      }
+    });
+  }
+  function solve2(){
+    S.s2=true; stagePill();
+    addBag("map","🗺️","동네 지도");
+    S.sums[2]={c:"콩이는 고소한 빵 냄새를 좋아한다, 빵집 뒷문 앞의 작은 발자국", k:"강아지는 냄새를 잘 맡아 좋아하는 냄새를 따라간다", r:"콩이는 빵집에 있다"};
+    var ph=document.querySelector('[data-o="phone"]'); ph.classList.add("ring");
+    goal("자물쇠 3 · 따르릉! <b>전화기</b>가 울려요. 받아 볼까요?");
+    say("🗺️ 지도를 가방에 넣었어요. 앗, ☎️ <b>전화기</b>가 울려요!");
+  }
+
+  /* ---------- 자물쇠 3: 새 단서 ---------- */
+  function stage3(){
+    if(S.s3){ modal('<h3 class="disp">☎️ 전화 내용</h3>'+clueHtml(CL.call)); return; }
+    modal('<h3 class="disp">☎️ 따르릉! 새 단서</h3>'+clueHtml(CL.call)+clueHtml(CL.allergy)+
+      '<p><b>빵집 아저씨는 왜 콩이를 데리고 있었을까요?</b></p><div class="opts" id="o3">'+
+      '<button class="opt" type="button" data-a="a"><span class="lt">ㄱ</span>콩이가 귀여워서 몰래 키우려고</button>'+
+      '<button class="opt" type="button" data-a="b"><span class="lt">ㄴ</span>비에 젖어 떠는 콩이를 돌봐 주려고</button>'+
+      '<button class="opt" type="button" data-a="c"><span class="lt">ㄷ</span>빵을 훔쳐 먹어서 혼내려고</button>'+
+      '</div><div class="fb" id="fb3"></div>', '<button class="btn g" data-close>닫기</button>');
+    $("o3").addEventListener("click", function(e){
+      var o=e.target.closest(".opt"); if(!o || S.s3) return;
+      var a=o.dataset.a, fb=$("fb3");
+      [].forEach.call($("o3").children,function(x){x.classList.remove("bad","good");});
+      if(a==="b"){
+        o.classList.add("good"); fb.className="fb on good";
+        fb.innerHTML="✅ <b>추론 성공!</b> 아저씨는 <b>동물 털 알레르기</b>가 있는데도 강아지를 들였고, 직접 <b>주인을 찾고</b> 있어요. 키우려는 게 아니라 돌봐 준 거예요!";
+        solve3();
+      } else {
+        o.classList.add("bad"); fb.className="fb on"; miss();
+        fb.innerHTML = a==="a" ? "🤔 몰래 키울 사람이 <b>먼저 전화해서 주인을 찾을까요?</b> 메모판의 아저씨 정보도 떠올려 봐요." : "🤔 전화에서 아저씨는 콩이가 어떤 모습이었다고 했나요? <b>겉모습만 보고</b> 짐작하지 말아요.";
+      }
+    });
+  }
+  function solve3(){
+    S.s3=true; stagePill();
+    S.sums[3]={c:"털 알레르기가 있는데도 강아지를 들였다, 먼저 전화해 주인을 찾는다", k:"비 맞고 떠는 동물을 보면 도와주고 싶은 마음이 든다", r:"아저씨는 콩이를 돌봐 주었다"};
+    $("door").classList.add("open");
+    document.querySelector('[data-o="door"] .l').textContent="🚪 탈출문 ✨";
+    goal("마지막 자물쇠 4 · ✨ 빛나는 <b>탈출문</b>에 편지가 끼워져 있어요. <b>글쓴이의 생각</b>을 추론해요!");
+    say("🚪 문틈에 편지 한 통이 끼워져 있어요! 탈출문을 눌러 보세요.");
+  }
+
+  /* ---------- 자물쇠 4: 하은이 엄마의 편지 (글쓴이의 생각 추론) ---------- */
+  var LETTER=[
+    "탐정님, 우리 콩이를 찾아 주셔서 정말 고맙습니다.",
+    "콩이는 지금 제 무릎 위에서 쌔근쌔근 자고 있어요.",
+    "빵집 아저씨는 털 알레르기 때문에 재채기를 하시면서도 밤새 콩이를 수건으로 닦아 주셨대요.",
+    "오늘 아침, 저는 갓 구운 빵을 한 아름 사서 아저씨 가게 앞 의자에서 먹었어요.",
+    "앞으로 산책할 때마다 빵집에 들러 아저씨께 인사하기로 콩이와 약속했답니다.",
+    "비 오는 날이면 이제 콩이보다 아저씨의 얼굴이 먼저 떠오를 것 같아요."
+  ];
+  var CIRC="①②③④⑤⑥";
+  var LCLUE={valid:[3,5,6], ok:[4], why:{1:"①은 탐정님께 고마운 마음이에요. 빵집 아저씨에 대한 생각은 아니에요.",2:"②는 지금 콩이의 모습이에요. 아저씨에 대한 생각과는 거리가 있어요.",3:"③ 알레르기가 있는데도 밤새 돌봐 주셨다는 일을 전하며 고마움이 드러나요.",4:"④ 빵을 산 것도 마음이 드러나는 행동이지만, 아저씨에 대한 생각이 더 잘 드러난 문장이 있어요.",5:"⑤ 산책할 때마다 들러 인사하겠다는 행동에서 고마운 마음이 드러나요.",6:"⑥ 글의 끝부분! 아저씨 얼굴이 먼저 떠오른다는 말에서 아저씨를 따뜻한 이웃으로 여기는 마음이 드러나요."}};
+  function letter(){
+    if(S.s4){ escape(); return; }
+    var step=1, pick=null, sel=[];
+    function body(){
+      var lines=LETTER.map(function(t,i){var n=i+1,on=sel.indexOf(n)>=0;return '<button type="button" class="opt" data-l="'+n+'" style="'+(step===2?"":"cursor:default;")+(on?"background:#fff1cc;border-color:#c8901b;":"")+'"><span class="lt">'+CIRC[i]+'</span>'+t+'</button>';}).join("");
+      return '<h3 class="disp">✉️ 하은이 엄마의 편지</h3><p>문틈에 끼워진 편지를 읽고 <b>글쓴이(하은이 엄마)의 생각</b>을 추론해요.</p><div class="opts" id="lt">'+lines+'</div>'+
+        (step===1
+          ? '<p style="margin-top:14px"><b>❓ 글쓴이는 빵집 아저씨를 어떻게 생각할까요?</b></p><div class="opts" id="o4">'+
+            '<button class="opt" type="button" data-a="a"><span class="lt">ㄱ</span>콩이를 데려간 이상한 사람</button>'+
+            '<button class="opt" type="button" data-a="b"><span class="lt">ㄴ</span>고맙고 따뜻한 이웃</button>'+
+            '<button class="opt" type="button" data-a="c"><span class="lt">ㄷ</span>빵만 파는 가게 주인</button></div>'
+          : '<p style="margin-top:14px"><b>🖍️ 그렇게 생각한 글의 단서 문장을 위에서 골라요. (2개 이상)</b></p><div class="acts" style="justify-content:flex-start"><button class="btn" id="btn-lc" type="button">단서 확인!</button></div>')+
+        '<div class="fb" id="fb5"></div>';
+    }
+    function render(){
+      modal(body(), '<button class="btn g" data-close>닫기</button>');
+      var o4=$("o4");
+      if(o4) o4.addEventListener("click", function(e){
+        var o=e.target.closest(".opt"); if(!o) return;
+        var a=o.dataset.a, fb=$("fb5");
+        [].forEach.call(o4.children,function(x){x.classList.remove("bad","good");});
+        if(a==="b"){ pick=a; step=2; render(); var f=$("fb5"); f.className="fb on good"; f.innerHTML="✅ 좋아요! 그럼 <b>어떤 문장</b>에서 그 생각이 드러났나요? 단서 문장을 골라 보세요."; return; }
+        o.classList.add("bad"); fb.className="fb on"; miss();
+        fb.innerHTML = a==="a" ? "🤔 편지에서 하은이 엄마가 아저씨께 하겠다고 한 행동을 찾아봐요. 이상한 사람에게도 그렇게 할까요?" : "🤔 그냥 가게 주인이라면 비 오는 날 아저씨 얼굴이 먼저 떠오를까요? <b>글의 끝부분</b>을 읽어 봐요.";
+      });
+      var lt=$("lt");
+      if(step===2) lt.addEventListener("click", function(e){
+        var b=e.target.closest("[data-l]"); if(!b) return;
+        var n=+b.dataset.l, i=sel.indexOf(n);
+        if(i>=0) sel.splice(i,1); else sel.push(n);
+        b.style.background = sel.indexOf(n)>=0 ? "#fff1cc" : ""; b.style.borderColor = sel.indexOf(n)>=0 ? "#c8901b" : "";
+      });
+      var bc=$("btn-lc");
+      if(bc) bc.addEventListener("click", function(){
+        var fb=$("fb5");
+        if(!sel.length){ fb.className="fb on"; fb.innerHTML="🖍️ 단서 문장을 먼저 눌러 골라요!"; return; }
+        var wrong=sel.filter(function(n){return LCLUE.valid.indexOf(n)<0 && LCLUE.ok.indexOf(n)<0;});
+        var right=sel.filter(function(n){return LCLUE.valid.indexOf(n)>=0;});
+        var lines=sel.slice().sort().map(function(n){return "• "+LCLUE.why[n];}).join("<br>");
+        if(!wrong.length && right.length>=2){
+          fb.className="fb on good"; fb.innerHTML="✅ <b>추론 성공!</b><br>"+lines;
+          S.s4=true; S.letterSel=right.slice().sort(); stagePill();
+          setTimeout(escape, 1600);
+        } else {
+          fb.className="fb on"; miss();
+          fb.innerHTML=(wrong.length?"❌ 아저씨에 대한 생각과 거리가 있는 문장이 섞여 있어요.<br>":"👍 고른 문장은 괜찮아요! 핵심 단서를 <b>2개 이상</b> 찾아야 해요. 글쓴이의 <b>행동</b>과 <b>글의 끝부분</b>을 살펴봐요.<br>")+lines;
+        }
+      });
+    }
+    render();
+  }
+
+  /* ---------- 탈출 주문 ---------- */
+  function spell(){
+    var picks=[null,null];
+    var tiles=["겉모습","단서","소문","경험·지식"];
+    function draw(){
+      $("bl0").textContent=picks[0]||"　"; $("bl1").textContent=picks[1]||"　";
+      [].forEach.call(document.querySelectorAll(".tile"),function(t){t.classList.toggle("used", picks.indexOf(t.dataset.t)>=0);});
+    }
+    modal('<h3 class="disp">🚪 탈출 주문을 완성하라!</h3><p>오늘 세 사건을 풀 때 무엇과 무엇을 이었나요? 낱말을 눌러 빈칸을 채워요.</p>'+
+      '<div class="spell">( <span class="blank" id="bl0" data-b="0">　</span> )와 ( <span class="blank" id="bl1" data-b="1">　</span> )을/를 이으면<br>드러나지 않은 내용을 <b>추론</b>할 수 있다!</div>'+
+      '<div class="tiles" id="tiles">'+tiles.map(function(t){return '<button class="tile" type="button" data-t="'+t+'">'+t+'</button>';}).join("")+'</div><div class="fb" id="fb4"></div>',
+      '<button class="btn g" data-close>닫기</button><button class="btn" id="btn-spell">주문 외치기!</button>');
+    $("tiles").addEventListener("click", function(e){
+      var t=e.target.closest(".tile"); if(!t) return;
+      var v=t.dataset.t, i=picks.indexOf(v);
+      if(i>=0) picks[i]=null; else { var j=picks.indexOf(null); if(j<0) return; picks[j]=v; }
+      draw();
+    });
+    document.querySelector(".spell").addEventListener("click", function(e){ var b=e.target.closest("[data-b]"); if(!b) return; picks[+b.dataset.b]=null; draw(); });
+    $("btn-spell").addEventListener("click", function(){
+      var ok = picks.indexOf("단서")>=0 && picks.indexOf("경험·지식")>=0;
+      var fb=$("fb4");
+      if(ok) return escape();
+      fb.className="fb on";
+      fb.innerHTML = (picks.indexOf("겉모습")>=0||picks.indexOf("소문")>=0) ? "🤔 겉모습이나 소문만 믿으면 빵집 아저씨를 오해할 뻔했죠? 탐정 수첩에 모은 것이 무엇이었는지 떠올려 봐요." : "빈칸 두 개를 모두 채워요!";
+    });
+  }
+
+  /* ---------- 탈출 성공 ---------- */
+  function escape(){
+    S.done=true; clearInterval(S.tick);
+    S.escapedAt=Date.now(); report(true);
+    var el=Math.floor((S.escapedAt-S.start)/1000);
+    var ls=(S.letterSel||[5,6]);
+    S.sums[4]={c:ls.map(function(n){return CIRC[n-1]+" ‘"+LETTER[n-1]+"’";}).join(" / "), k:"누군가 나를 도와주면 고맙고, 다시 찾아가 인사하고 싶어진다", r:"글쓴이는 빵집 아저씨를 고맙고 따뜻한 이웃이라고 생각한다"};
+    confetti();
+    var rows=[1,2,3,4].map(function(n){var s=S.sums[n];return '<div class="sum">🔍 <b class="s">추론 '+n+'</b><br><span class="kind c">단서</span>'+s.c+'<br><span class="kind k">경험·지식</span>'+s.k+'<br>➡️ <b>'+s.r+'</b></div>';}).join("");
+    modal('<h3 class="disp">🎉 탈출 성공! 콩이가 집으로 돌아갔어요</h3>'+
+      '<p><b>'+S.grp+'모둠</b> · 걸린 시간 <b>'+fmt(el).replace("+","")+'</b> · 찬스 <b>'+S.used+'번</b></p>'+rows+
+      '<h3 class="disp" style="margin-top:16px">🎤 발표 준비</h3><div class="frame">저희 '+S.grp+'모둠이 읽은 글은 「하은이 엄마의 편지」입니다.<br>글쓴이는 빵집 아저씨를 <input id="f1" placeholder="어떻게?" />라고 생각합니다.<br>왜냐하면 <input id="f2" placeholder="○번 문장 ‘…’" />라는 <b>글의 단서</b>와,<br><input id="f3" placeholder="우리 모둠의 경험이나 지식" />라는 <b>경험(지식)</b> 때문입니다.</div>'+
+      '<p style="font-size:15px">💡 추론 4(편지)를 우리 모둠의 말로 발표해요. 경험·지식 칸에는 <b>우리 모둠이 직접 떠올린 경험</b>을 넣어 보세요!</p>',
+      '<button class="btn g" id="btn-again">처음부터 다시</button>');
+    $("btn-again").addEventListener("click", function(){ location.reload(); });
+    goal("🎉 탈출 성공! 발표 틀을 채우고 모둠 발표를 준비해요.");
+    say("🎉 탈출 성공! 걸린 시간 "+fmt(el).replace("+",""));
+  }
+
+  /* ---------- 찬스 ---------- */
+  var HINTS = {
+    5:["✉️ 하은이 엄마가 아저씨께 앞으로 <b>무엇을 하겠다고</b> 했는지 찾아봐요.","글쓴이의 <b>행동</b>(③·⑤)과 <b>글의 끝부분</b>(⑥)에 생각이 숨어 있어요."],
+    1:["📌 메모판에 세 사람의 정보가 있어요. 손수건·영수증·쪽지를 모두 찾았나요?","🧾 영수증은 <b>강아지 사료</b>, 쪽지는 <b>아침 산책</b>! 강아지를 키우고 매일 산책하는 사람은 누구일까요?"],
+    2:["📚 책장이 어두워요. 🎒 가방의 손전등을 <b>눌러서 꺼낸 뒤</b> 책장을 눌러요.","✉️ 의뢰서: 콩이는 <b>빵 냄새</b>를 좋아해요. 📗 강아지는 냄새를 잘 맡아요. 지도에서 냄새와 발자국이 함께 있는 곳은?"],
+    3:["☎️ 울리는 전화기를 눌러 새 단서를 들어요.","📌 아저씨는 <b>털 알레르기</b>가 있는데도 강아지를 들였고, 먼저 <b>주인을 찾고</b> 있어요. 왜 그랬을까요?"],
+    4:["🚪 탐정 수첩을 열어 보세요. 단서와 지식 카드가 모여 있어요!","추론은 <b>단서</b>와 <b>경험·지식</b>을 이어서 해요."]
+  };
+  var hintIdx={1:0,2:0,3:0,4:0,5:0};
+  $("btn-hint").addEventListener("click", function(){
+    if(!S.start || S.done) return;
+    var st = !S.drawer ? 1 : !S.s2 ? 2 : !S.s3 ? 3 : 5;
+    if(S.hints<=0){ modal('<h3 class="disp">💡 찬스를 다 썼어요</h3><p>모둠 친구들과 📒 탐정 수첩을 함께 보며 이야기해 보세요!</p>'); return; }
+    var list=HINTS[st], i=Math.min(hintIdx[st], list.length-1);
+    hintIdx[st]++; S.hints--; S.used++; $("hint-left").textContent=S.hints; report();
+    modal('<h3 class="disp">💡 찬스 ('+S.hints+'번 남음)</h3><p>'+list[i]+'</p>');
+  });
+
+  /* ---------- 탐정 수첩 ---------- */
+  $("btn-note").addEventListener("click", function(){
+    var body = S.notes.length ? S.notes.map(function(n){return clueHtml(n);}).join("") : "<p>아직 모은 단서가 없어요. 방 안의 물건을 눌러 보세요!</p>";
+    var sums=[1,2,3,4].filter(function(n){return S.sums[n];}).map(function(n){var s=S.sums[n];return '<div class="sum">🔍 <b class="s">추론 '+n+'</b> ➡️ <b>'+s.r+'</b></div>';}).join("");
+    modal('<h3 class="disp">📒 탐정 수첩</h3><div class="note-list">'+body+'</div>'+(sums?'<h3 class="disp" style="margin-top:12px">지금까지 추론</h3>'+sums:""));
+  });
+
+  /* ---------- 시작: 모둠 고르기 ---------- */
+  var CFG={groups:14,hints:3};
+  function loadCfg(cb){
+    var done=false; var t=setTimeout(function(){ if(!done){done=true;cb();} },2500);
+    fetch("/api/escape?cfg=1&t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(j && j.ok && j.cfg){ CFG.groups=Math.max(2,Math.min(14,+j.cfg.groups||14)); CFG.hints=Math.max(0,Math.min(10,+j.cfg.hints)); if(isNaN(CFG.hints)) CFG.hints=3; }
+    }).catch(function(){}).then(function(){ if(!done){done=true;clearTimeout(t);cb();} });
+  }
+  function intro(){
+    S.hints=CFG.hints; $("hint-left").textContent=S.hints;
+    modal('<h3 class="disp">🕵️ 추론 방탈출 · 사라진 콩이를 찾아라</h3>'+
+      '<p>탐정 사무소에 들어왔는데 <b>문이 잠겨 버렸다!</b> 탐정님이 맡은 사건을 풀어야 문이 열린다.</p>'+
+      '<div class="clue">🔎 물건을 눌러 <b>단서</b>를 모으고<br>🧠 <b>경험·지식</b>과 이어서 <b>추론</b>하고<br>✉️ 마지막엔 편지를 읽고 <b>글쓴이의 생각</b>까지!<br>🔓 자물쇠 4개를 풀면 탈출!</div>'+
+      '<p>⏱️ 제한 시간 <b>10분</b> · 💡 찬스 <b>'+CFG.hints+'번</b></p><p><b>우리 모둠 번호를 골라요</b></p>'+
+      '<div class="grp" id="grp">'+Array.apply(null,{length:CFG.groups}).map(function(_,i){return i+1;}).map(function(n){return '<button type="button" data-g="'+n+'">'+n+'모둠</button>';}).join("")+'</div>'+
+      '<div class="codein"><b>🔢 모둠 입장 코드</b><input id="code-in" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" /></div><div class="cerr" id="cerr"></div>',
+      '<button class="btn" id="btn-start" disabled>탈출 시작! ▶</button>');
+    $("grp").addEventListener("click", function(e){
+      var b=e.target.closest("[data-g]"); if(!b) return;
+      S.grp=+b.dataset.g;
+      [].forEach.call($("grp").children,function(x){x.classList.toggle("sel",x===b);});
+      $("btn-start").disabled=false;
+      setTimeout(function(){ $("code-in").focus(); },30);
+    });
+    $("code-in").addEventListener("input", function(){ this.value=this.value.replace(/\D/g,"").slice(0,4); $("cerr").textContent=""; });
+    $("code-in").addEventListener("keydown", function(e){ if(e.key==="Enter") $("btn-start").click(); });
+    $("btn-start").addEventListener("click", function(){
+      if(!S.grp) return;
+      var code=$("code-in").value.trim();
+      if(!/^\d{4}$/.test(code)){ $("cerr").textContent="모둠 코드 카드의 숫자 4자리를 써 주세요."; return; }
+      var btn=$("btn-start"); btn.disabled=true; btn.textContent="확인 중…";
+      fetch("/api/escape",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"join",g:S.grp,code:code})})
+        .then(function(r){return r.json();})
+        .then(function(j){
+          if(j && j.ok) return begin(code, false);
+          btn.disabled=false; btn.textContent="탈출 시작! ▶";
+          $("cerr").textContent="❌ "+S.grp+"모둠 코드가 아니에요. 모둠 번호와 코드를 다시 확인해요.";
+        })
+        .catch(function(){ begin(code, true); });   // 서버에 닿지 않으면(미리보기 등) 그냥 시작해요
+    });
+    function begin(code, offline){
+      S.code=code;
+      $("grp-pill").textContent=S.grp+"모둠"+(offline?" (오프라인)":"");
+      S.start=Date.now(); S.tick=setInterval(tick, 500); tick(); report(true); setInterval(function(){ if(!S.done) report(true); }, 20000);
+      close();
+      goal("자물쇠 1 · 오늘 아침에 온 <b>의뢰인은 누구</b>일까? 단서를 모아 <b>책상 서랍</b>을 열어요.");
+      say("🔎 방 안의 물건을 하나씩 눌러 보세요. 찾은 단서는 📒 탐정 수첩에 모여요.");
+    }
+  }
+  // 시작 화면은 바깥을 눌러도 닫히지 않게
+  $("modal").addEventListener("click", function(e){ if(!S.start && e.target.id==="modal"){ e.stopImmediatePropagation(); intro(); } }, true);
+  loadCfg(intro);
+})();
+</script>
+</body>
+</html>
