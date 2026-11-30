@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   "use strict";
-  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, ls, ss, toast, confirmBox, mascot, chan, readLocal, writeLocal, randCode, Store, normalize, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, NUMBERS, numbersLabel } = window.CG;
+  const { TABS, ORDER, $, esc, now, hhmm, CIRCLED, ls, ss, toast, confirmBox, mascot, chan, readLocal, writeLocal, randCode, Store, normalize, badge, bubble, badWord, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, NUMBERS, numbersLabel } = window.CG;
 
   const S = { t: { pin: null, students: [], unit: ORDER.includes(ls.get("chungam_t_unit", "")) ? ls.get("chungam_t_unit", "") : ORDER[0], view: "monitor", filter: "all", sel: null, font: "large", board: 1, timer: null, lastCount: -1, padlet: "", boardId: "", keySet: false, showCodes: false } };
   function show(view) { ["v-landing", "v-teacher"].forEach((v) => $(v).classList.toggle("hidden", v !== view)); if (view !== "v-teacher") stopPolling(); }
@@ -112,7 +112,7 @@
       return `<button type="button" data-tsel="${r.number}" class="w-full text-left px-3 py-2.5 rounded-2xl border-2 transition flex items-center justify-between gap-2 ${sel ? "bg-emerald-50 border-emerald-600" : s.help ? "bg-rose-50/60 border-rose-300" : "bg-white border-gray-100 hover:border-emerald-300"}">
         <div class="flex items-center gap-2 min-w-0">
           <span class="relative w-9 h-9 rounded-xl ${sel ? "bg-emerald-600 text-white" : "bg-emerald-100 text-emerald-900"} font-display text-base flex items-center justify-center shrink-0">${r.number}<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${s.online ? "bg-lime-400" : "bg-gray-300"} border-2 border-white"></span></span>
-          <div class="min-w-0"><div class="text-sm font-extrabold text-gray-900 flex items-center gap-1">${r.number}번 탐정 ${s.help ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">🙋 도움</span>' : ""}</div>
+          <div class="min-w-0"><div class="text-sm font-extrabold text-gray-900 flex items-center gap-1">${r.number}번 탐정 ${s.help ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">🙋 도움</span>' : ""}${(() => { const n = s.t.msgs.filter((m) => m.s === "user" && (m.flag || badWord(m.t))).length; return n ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px]">⚠️ 말 ${n}</span>` : ""; })()}</div>
           <div class="text-[11px] text-gray-500">미션 ${s.t.active} 진행 · 💡 최대 힌트 ${hmax} · 대화 ${s.t.msgs.filter((m) => m.s === "user").length}</div></div>
         </div>
         <div class="flex flex-col items-end gap-1 shrink-0">
@@ -144,7 +144,7 @@
     const fs = S.t.font === "xlarge" ? "text-xl sm:text-2xl" : S.t.font === "large" ? "text-base sm:text-xl" : "text-sm sm:text-base";
     const chat = $("t-spot-chat");
     const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 90;
-    chat.innerHTML = t.msgs.length ? t.msgs.map((m) => bubble(m, null, fs)).join("") : '<p class="text-center text-gray-400 font-semibold py-10">아직 대화가 없어요.</p>';
+    chat.innerHTML = t.msgs.length ? t.msgs.map((m) => bubble(m, null, fs, true)).join("") : '<p class="text-center text-gray-400 font-semibold py-10">아직 대화가 없어요.</p>';
     if (atBottom || t.msgs.length !== S.t.lastCount) { S.t.lastCount = t.msgs.length; requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; }); }
 
     $("t-spot-note").innerHTML = `<div class="text-xs font-extrabold text-forest">📝 미션 답안 · 단서 · 힌트</div>` + d.missions.map((md) => {

@@ -276,13 +276,21 @@ window.CG = (function () {
     return `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${c}">${l}</span>`;
   }
 
-  function bubble(msg, extras, big) {
+  // 욕설·비속어 알아채기 (띄어쓰기·숫자·기호를 끼워 넣은 변형, 초성, 영타까지)
+  const BAD_RE = /(씨발|시발|ㅅㅂ|ㅆㅂ|씨바|쉬발|씌발|십알|씹새|씹할|씹년|병신|븅신|빙신|ㅂㅅ|ㅄ|개새|개색|개세끼|ㄱㅅㄲ|새끼|섀끼|ㅅㄲ|존나|존내|ㅈㄴ|좆|ㅈ같|지랄|ㅈㄹ|미친놈|미친년|미친새|ㅁㅊ|닥쳐|꺼져|엿먹|느금|니미|엠창|fuck|shit|bitch|sibal|tlqkf|qudtls|wlfkf|whssk)/i;
+  function badWord(text) {
+    const t = String(text || "").toLowerCase().replace(/시발(점|역)|시바(견|이누)/g, "");
+    return BAD_RE.test(t.replace(/[\s\d.,!?~*_\-^'"`·:;/\\|()\[\]{}<>@#$%&+=]+/g, ""));
+  }
+
+  function bubble(msg, extras, big, teacher) {
     const fs = big || "text-sm sm:text-[15px]";
     if (msg.s === "note") {
       return `<div class="flex justify-center"><span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] sm:text-xs font-extrabold">${fmt(msg.t)}</span></div>`;
     }
     if (msg.s === "user") {
-      return `<div class="flex justify-end pop"><div class="max-w-[85%] flex flex-col items-end"><span class="text-[10px] text-gray-400 mb-1 mr-1">${esc(msg.time || "")}</span>
+      const flag = teacher && msg.flag ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-extrabold mr-1">⚠️ 고운 말 지도</span>' : "";
+      return `<div class="flex justify-end pop"><div class="max-w-[85%] flex flex-col items-end"><span class="text-[10px] text-gray-400 mb-1 mr-1">${flag}${esc(msg.time || "")}</span>
         <div class="bg-gradient-to-br from-emerald-600 to-teal-600 text-white px-4 py-3 rounded-2xl rounded-tr-sm ${fs} leading-relaxed shadow-md">${fmt(msg.t)}</div></div></div>`;
     }
     const box = msg.hl ? "bg-gradient-to-br from-amber-50 to-emerald-50 border-2 border-amber-400" : "bg-white border-2 border-emerald-200";
@@ -314,5 +322,5 @@ window.CG = (function () {
     return Store.mode === "server" ? (Store.ai ? "☁️ 실시간 서버 + 🟢 AI 코치 연결됨" : "☁️ 실시간 서버 연결됨 (기본 엔진)") : "🟢 교실 모드: 바로 사용 · 기록은 각 기기에 저장";
   }
 
-  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, codeFor, PADLET_KEY, NUMBERS, numbersLabel, ENTRY_CODE };
+  return { C, TABS, ORDER, $, esc, fmt, now, hhmm, CIRCLED, PII, ls, ss, toast, confirmBox, mascot, confetti, api, chan, readLocal, writeLocal, randCode, Store, newTab, normalize, stColor, badge, bubble, badWord, bindCommon, modeBadge, deployedButLocal, serverProblem, CFG, codeFor, PADLET_KEY, NUMBERS, numbersLabel, ENTRY_CODE };
 })();

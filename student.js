@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   "use strict";
-  const { fmt, TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS, ENTRY_CODE } = window.CG;
+  const { fmt, TABS, ORDER, $, esc, now, hhmm, CIRCLED, PII, ss, toast, confirmBox, mascot, confetti, api, Store, normalize, stColor, badge, bubble, badWord, bindCommon, modeBadge, deployedButLocal, serverProblem, ls, PADLET_KEY, numbersLabel, NUMBERS, ENTRY_CODE } = window.CG;
 
   const S = { coach: false, number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
   const tab = () => S.prog.tabs[S.prog.tab];
@@ -417,6 +417,8 @@
   const pickOne = (arr) => { S.talkI = ((S.talkI || 0) + 1) % 997; return arr[S.talkI % arr.length]; };
   function smallTalk(text, n) {
     const t = text.replace(/\s/g, "");
+    const q0 = `**미션 ${n}**`;
+    if (badWord(text)) return pickOne([`탐정님, 그 말은 듣는 사람 마음이 아플 수 있어요. 🙂 고운 말로 바꿔서 다시 말해 줄래요? ${q0}에서 막힌 곳을 알려 주면 같이 볼게요.`, `우리 탐정단은 고운 말을 써요! 🕵️ 속상한 일이 있었다면 선생님께 이야기해도 좋아요. 지금은 ${q0}의 단서를 함께 찾아봐요.`]);
     const q = `**미션 ${n}**`, qEul = q + (n === 2 ? "를" : "을"), qWa = q + (n === 2 ? "와" : "과"), qRo = q + (n === 3 ? "으로" : "로");
     if (/^(안녕|하이|hi|hello|ㅎㅇ|반가)/i.test(t)) return pickOne([`안녕하세요, 탐정님! 👋 만나서 반가워요. 오늘은 ${qEul} 함께 풀어 볼까요?`, `반가워요! 저는 추론 탐정 코치 충암이예요. 🔍 ${q}에서 막힌 곳이 있으면 말해 줘요.`]);
     if (/(너누구|넌누구|이름이뭐|너는뭐|ai야|사람이야|로봇)/i.test(t)) return pickOne([`저는 오늘 추론 수업을 돕는 AI 코치 충암이예요. 🤖 AI라서 틀릴 때도 있으니 교과서로 꼭 확인해요! 그럼 ${qRo} 가 볼까요?`]);
@@ -435,7 +437,8 @@
     if (!text || S.busy) return;
     if (now() - S.lastSend < 900) { toast("⏳ 충암이가 생각을 정리하고 있어요!"); return; }
     S.lastSend = now();
-    pushMsg({ s: "user", t: text });
+    const bad = badWord(text);
+    pushMsg(bad ? { s: "user", t: text, flag: "bad" } : { s: "user", t: text });
     if (PII.some((re) => re.test(text))) { pushMsg({ s: "bot", t: "앗, 탐정님! 전화번호나 이메일 같은 개인정보는 적지 않기로 해요. 🔒" }); return; }
     if (/(모르겠|몰라|모르|힌트|어려워|어렵|도와줘|막혔|막혀)/.test(text)) { giveHint(); return; }
 
@@ -509,6 +512,11 @@
     const t = tab(), md = mdef(n), mv = t.m[n];
     readFields(n);
     if (md.fields.every((f) => !String(mv[f.key] || "").trim())) { toast("✏️ 먼저 미션 칸에 생각을 써 주세요!"); return; }
+    if (md.fields.some((f) => badWord(mv[f.key]))) {
+      t.msgs.push({ s: "user", t: md.fields.map((f) => String(mv[f.key] || "").trim()).filter(Boolean).join(" / "), flag: "bad", time: hhmm() });
+      pushMsg({ s: "bot", t: `✋ 미션 ${n} 칸에 고운 말이 아닌 낱말이 있어요. 미션 답은 우리 반 패들릿에도 올라가니까, 글의 내용으로 다시 써 볼까요? 🙂` });
+      save(); return;
+    }
     if (S.busy) return;
     setActive(n, true);
     // AI 코치가 연결되어 있으면 AI가 먼저 뜻으로 판단하고, 안 되면 화면 규칙으로 판단해요
@@ -704,7 +712,8 @@
     } catch (_) { opened = false; }
     $("certimg").src = cv.toDataURL("image/png");
     $("m-certimg").classList.remove("hidden");
-    toast("📸 수료증 사진을 저장했어요! 이제 패들릿에 올려요.", "ok");
+    tab().certSaved = true; save(); renderNote();
+    toast("📸 수료증 사진을 저장했어요! 패들릿 글을 쓸 때 이 사진을 첨부(📎) 해요.", "ok");
   }
 
   /* ---- 패들릿 ---- */
@@ -720,31 +729,72 @@
     return (before + val + after).replace(/\s+/g, " ").trim();
   }
 
-  function postText() {
+  // 학생이 직접 쓴 부분은 me:true 로 표시해서, 복사할 때 눈에 띄게 꾸며요
+  function frameSegs(f, v) {
+    const val = String(v || "").trim();
+    const after = f.after ? (/^(하는|의|\(이\))/.test(f.after) ? f.after : " " + f.after) : "";
+    const out = [];
+    if (f.before) out.push({ t: f.before + " " });
+    out.push({ t: val || "(비어 있음)", me: true });
+    if (after) out.push({ t: after });
+    return out;
+  }
+
+  function postParts() {
     const t = tab(), d = def();
     const lines = d.missions.map((md) => {
       const mv = t.m[md.no];
-      const main = md.fields.filter((f) => !f.label).map((f) => (f.before === "왜냐하면" ? "왜냐하면 " + String(mv[f.key] || "").trim().replace(/[.!。]+$/, "") + "." : joinFrame(f, mv[f.key]))).join(" ");
-      const extra = md.fields.filter((f) => f.label && mv[f.key]).map((f) => ` (떠올린 경험·지식: ${String(mv[f.key]).trim()})`).join("");
-      return `[미션 ${md.no}] ${main}${extra}`;
+      const segs = [{ t: `[미션 ${md.no}] ` }];
+      md.fields.filter((f) => !f.label).forEach((f, k) => {
+        if (k) segs.push({ t: " " });
+        if (f.before === "왜냐하면") {
+          segs.push({ t: "왜냐하면 " }, { t: String(mv[f.key] || "").trim().replace(/[.!。]+$/, "") || "(비어 있음)", me: true }, { t: "." });
+        } else segs.push(...frameSegs(f, mv[f.key]));
+      });
+      md.fields.filter((f) => f.label && mv[f.key]).forEach((f) => {
+        segs.push({ t: " (떠올린 경험·지식: " }, { t: String(mv[f.key]).trim(), me: true }, { t: ")" });
+      });
+      return segs;
     });
-    return { subject: `🏆 5학년 ${S.number}번 탐정 · ${d.title} 수료`, body: lines.join("\n") + `\n💬 나만의 추론 비법: “${String(t.secret.tip || "").trim()}”` };
+    lines.push([{ t: "💬 나만의 추론 비법: " }, { t: String(t.secret.tip || "").trim() || "(비어 있음)", me: true }]);
+    return { subject: `🏆 5학년 ${S.number}번 탐정 · ${d.title} 수료`, lines };
+  }
+
+  function postText() {
+    const { subject, lines } = postParts();
+    const tidy = (x) => x.replace(/[ \t]+/g, " ").replace(/ ([.)])/g, "$1").trim();
+    const plain = lines.map((segs) => tidy(segs.map((g) => (g.me ? `【${g.t}】` : g.t)).join(""))).join("\n");
+    const html = `<p><strong>${esc(subject)}</strong></p>` + lines.map((segs) =>
+      "<p>" + tidy(segs.map((g) => (g.me
+        ? `<strong style="color:#c026d3;font-size:120%"><u>【${esc(g.t)}】</u></strong>`
+        : esc(g.t))).join("")) + "</p>").join("")
+      + `<p>📸 수료증 사진은 이 글에 따로 첨부했어요.</p>`;
+    const view = lines.map((segs) => tidy(segs.map((g) => (g.me
+      ? `<mark class="bg-fuchsia-100 text-fuchsia-800 font-extrabold rounded px-0.5">${esc(g.t)}</mark>`
+      : esc(g.t))).join(""))).join("<br>");
+    return { subject, body: plain, html, view };
   }
 
   function certHtml() {
     const t = tab(), p = postText();
     const posted = t.padletPosted > 0;
+    const saved = Boolean(t.certSaved);
     const help = S.padletAuto
-      ? "아래 <strong>[📌 바로 올리기]</strong>를 누르면 이 내용이 우리 반 패들릿에 글로 올라가요. 수료증 사진은 패들릿을 열어 내 글에 첨부할 수 있어요."
-      : "① 아래 <strong>[📸 사진 저장]</strong> → ② <strong>[📋 내용 복사하고 패들릿 열기]</strong> → ③ 패들릿에서 <strong>＋</strong>를 누르고 글 칸을 길게 눌러 <strong>붙여넣기</strong>, 저장한 사진도 첨부해요.";
+      ? "아래 <strong>[📌 바로 올리기]</strong>를 누르면 글이 우리 반 패들릿에 올라가요."
+      : "① <strong>[📸 수료증 사진 저장]</strong> → ② <strong>[📋 내용 복사하고 패들릿 열기]</strong> → ③ 새 창의 패들릿에서 <strong>＋</strong>를 누르고 글 칸에 <strong>붙여넣기</strong> → ④ 저장한 사진을 <strong>첨부</strong>해요.";
+    const imgGuide = `<div class="rounded-xl ${saved ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900"} border-2 p-2.5 text-xs sm:text-sm font-extrabold leading-relaxed">
+          ${saved ? "✅ 수료증 사진을 저장했어요." : "⚠️ 아직 수료증 사진을 저장하지 않았어요."}<br>
+          <span class="font-semibold">📸 수료증 <u>사진은 복사되지 않아요.</u> [📸 수료증 사진 저장]으로 따로 내려받은 뒤, 패들릿 글을 쓸 때 <strong>첨부(📎·사진) 버튼</strong>으로 올려요.</span></div>`;
     return `
       <div id="cert-box" class="bg-white rounded-3xl border-2 border-emerald-400 p-4 space-y-3">
         <div class="text-sm font-extrabold text-forest">🏆 나의 수료증</div>
         <canvas id="cert-canvas" width="1200" height="850" class="w-full rounded-2xl border border-emerald-200"></canvas>
         <div class="rounded-2xl bg-fuchsia-50 border-2 border-fuchsia-200 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2"><span class="text-xs sm:text-sm font-extrabold text-fuchsia-900">📌 패들릿에 올릴 내용</span>${posted ? '<span class="px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-[11px] font-extrabold">올림 완료 ✓</span>' : ""}</div>
-          <div class="text-xs sm:text-sm text-gray-800 bg-white rounded-xl p-3 border border-fuchsia-100 leading-relaxed"><strong>${esc(p.subject)}</strong><br>${esc(p.body).replace(/\n/g, "<br>")}</div>
+          <div class="text-xs sm:text-sm text-gray-800 bg-white rounded-xl p-3 border border-fuchsia-100 leading-relaxed"><strong>${esc(p.subject)}</strong><br>${p.view}</div>
+          <p class="text-[11px] text-fuchsia-800 font-bold">✏️ 분홍색 부분이 내가 쓴 내용이에요. 복사하면 굵은 글씨와 【 】로 눈에 띄게 들어가요.</p>
           <p class="text-[11px] sm:text-xs text-gray-600 font-semibold leading-relaxed">${help}</p>
+          ${imgGuide}
         </div>
       </div>`;
   }
@@ -761,18 +811,54 @@
     return ok;
   }
 
+  // 꾸민 글(굵게·색)과 보통 글을 함께 복사해요. 꾸밈을 못 받는 곳에는 【 】 표시가 들어간 글이 붙어요.
+  function copyRich(html, text) {
+    let ok = false;
+    const onCopy = (e) => {
+      try { e.clipboardData.setData("text/html", html); e.clipboardData.setData("text/plain", text); e.preventDefault(); ok = true; } catch (_) {}
+    };
+    document.addEventListener("copy", onCopy);
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.left = "-9999px";
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      document.execCommand("copy"); ta.remove();
+    } catch (_) {}
+    document.removeEventListener("copy", onCopy);
+    if (ok) return true;
+    if (navigator.clipboard && window.ClipboardItem) {
+      navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" }),
+      })]).catch(() => navigator.clipboard.writeText(text).catch(() => {}));
+      return true;
+    }
+    return copyText(text);
+  }
+
+  // 패들릿은 언제나 '새 창(새 탭)'으로 열고, 충암이 화면은 그대로 둬요.
   function openPadlet() {
     if (!S.padletUrl) { toast("📌 선생님이 아직 패들릿을 연결하지 않았어요. 선생님께 알려 주세요!", "err"); return false; }
-    const w = window.open(S.padletUrl, "_blank", "noopener");
-    if (!w) location.href = S.padletUrl;
+    let w = null;
+    try { w = window.open(S.padletUrl, "_blank"); } catch (_) { w = null; }
+    if (w) { try { w.opener = null; } catch (_) {} return true; }
+    // 팝업이 막힌 기기: 새 탭 링크를 눌러서 열어요(이 화면은 바뀌지 않아요)
+    const a = document.createElement("a");
+    a.href = S.padletUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+    document.body.appendChild(a); a.click(); a.remove();
     return true;
   }
 
   function copyAndOpen() {
     const p = postText();
-    const ok = copyText(p.subject + "\n" + p.body);
-    if (openPadlet()) toast(ok ? "📋 내용을 복사했어요! 패들릿에서 ＋를 누르고 붙여넣기 해요." : "패들릿을 열었어요. 위 내용을 보고 적어 주세요.", "ok");
+    const ok = copyRich(p.html, p.subject + "\n" + p.body);
+    if (openPadlet()) {
+      toast(ok
+        ? "📋 내용을 복사했어요! 새 창의 패들릿에서 ＋ → 붙여넣기 하고, 📸 수료증 사진도 따로 첨부해요."
+        : "패들릿을 새 창으로 열었어요. 위 내용을 보고 적고, 📸 수료증 사진도 첨부해요.", "ok");
+    }
     tab().padletPosted = (tab().padletPosted || 0) + 1; save();
+    renderNote();
   }
 
   async function postToPadlet() {
