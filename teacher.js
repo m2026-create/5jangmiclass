@@ -346,6 +346,11 @@
     $("t-btn-mock").addEventListener("click", injectMock);
     $("t-btn-settings").addEventListener("click", openSettings);
     $("t-btn-ai").addEventListener("click", checkAI);
+    $("t-btn-demo").addEventListener("click", () => {
+      try { localStorage.setItem("chungam_demo_until", String(now() + 3 * 60 * 60 * 1000)); } catch (_) {}
+      const w = window.open("index.html#demo", "_blank");
+      if (w) { try { w.opener = null; } catch (_) {} } else location.href = "index.html#demo";
+    });
     $("t-btn-reset-one").addEventListener("click", () => {
       const n = S.t.sel; if (!n) return;
       confirmBox({ icon: "🗑️", title: `${n}번 기록을 처음으로 되돌릴까요?`, msg: "이 학생의 미션·채팅·수료증 기록이 모두 지워져요. 열려 있던 학생 화면도 새로 시작해요.", ok: "초기화",

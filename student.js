@@ -8,6 +8,8 @@
 
   const S = { coach: false, number: null, code: null, prog: null, padletUrl: "", padletAuto: false, note: "missions", mob: "chat", clueM: { micro: 1, green: 1 }, busy: false, lastSend: 0, hb: null };
   const tab = () => S.prog.tabs[S.prog.tab];
+  const DEMO_N = 0, DEMO_KEY = "chungam_demo_prog", DEMO_TOKEN = "chungam_demo_until";
+  const who = () => (S.demo ? "선생님(시연)" : `${S.number}번 탐정`);
   const def = () => TABS[S.prog.tab];
   const mdef = (n) => def().missions[n - 1];
   function show(view) { ["v-landing", "v-student"].forEach((v) => $(v).classList.toggle("hidden", v !== view)); }
@@ -15,7 +17,12 @@
   /* ---------------- 4. 저장 ---------------- */
   let saveTimer = null;
   function save(immediate) {
-    if (!S.prog || !S.number) return;
+    if (!S.prog || S.number == null) return;
+    if (S.demo) {
+      try { localStorage.setItem(DEMO_KEY, JSON.stringify(S.prog)); } catch (_) {}
+      $("save-pill").textContent = "시연 · 기록에 안 남아요"; $("save-pill").className = "px-2 py-0.5 rounded-full text-[11px] font-bold text-fuchsia-600";
+      return;
+    }
     S.prog.lastSeen = now();
     ORDER.forEach((id) => { const t = S.prog.tabs[id]; if (t.msgs.length > 80) t.msgs = t.msgs.slice(-80); });
     $("save-pill").textContent = "저장 중…"; $("save-pill").className = "px-2 py-0.5 rounded-full text-[11px] font-bold text-sky-600";
@@ -62,7 +69,7 @@
   async function enterStudent(n, code, progress) {
     S.number = n; S.code = code; S.prog = normalize(progress);
     S.note = "missions"; S.mob = "chat";
-    $("stu-pill").textContent = `${n}번 탐정`;
+    $("stu-pill").textContent = S.demo ? "👩‍🏫 선생님 시연" : `${n}번 탐정`;
     setAiPill();
     ORDER.forEach((id) => {
       const t = S.prog.tabs[id];
@@ -72,7 +79,7 @@
     renderStudent();
     save(true);
     clearInterval(S.hb);
-    S.hb = setInterval(() => { if (S.prog && S.number && !document.hidden) save(); }, 45000);
+    S.hb = setInterval(() => { if (S.prog && S.number != null && !document.hidden) save(); }, 45000);
     refreshConfig();
   }
 
@@ -449,7 +456,7 @@
       const history = t0.msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-10).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
       const d = await coachCall({ op: "chat", mission: t0.active, history, draftA: t0.m[t0.active].a || "", draftB: t0.m[t0.active].b || "" });
       if (d && d.reply) reply = { s: "bot", ai: true, t: d.reply };
-    } else if (Store.mode === "server" && Store.ai) {
+    } else if (Store.mode === "server" && Store.ai && !S.demo) {
       try {
         const history = tab().msgs.filter((m) => m.s === "user" || m.s === "bot").slice(-12).map((m) => ({ role: m.s === "user" ? "user" : "assistant", content: m.t }));
         const r = await api("/api/chat", { number: S.number, code: S.code, tab: S.prog.tab, mission: tab().active, history });
@@ -491,7 +498,7 @@
     } finally { clearTimeout(tm); }
   }
   function setAiPill() {
-    const pill = $("ai-pill"); if (!pill || !S.number) return;
+    const pill = $("ai-pill"); if (!pill || S.number == null) return;
     const server = Store.mode === "server" && Store.ai;
     const paused = S.coach && !coachReady();
     const aiOn = server || (S.coach && !paused);
@@ -683,7 +690,7 @@
     const lh = 58, startY = by + 42 + 40 + (3 - lines.length) * lh / 2 + lh / 2;
     lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * lh));
     ctx.fillStyle = "#1F2937"; ctx.font = '800 30px "Noto Sans KR", sans-serif';
-    ctx.fillText(`5학년 ${S.number}번 탐정`, W / 2, 652);
+    ctx.fillText(S.demo ? "선생님 시연용 수료증" : `5학년 ${S.number}번 탐정`, W / 2, 652);
     ctx.fillStyle = "#374151"; ctx.font = '500 22px "Noto Sans KR", sans-serif';
     ctx.fillText("위 탐정은 교과서 단서를 확인하고 비밀 임무까지 완수했기에 이 수료증을 드립니다.", W / 2, 700);
     const dt = new Date(t.certAt || now());
@@ -699,7 +706,7 @@
   async function downloadCert() {
     const cv = document.createElement("canvas"); cv.width = 1200; cv.height = 850;
     await drawCert(cv);
-    const name = `충암이_수료증_${S.number}번_${def().id === "micro" ? "현미경" : "녹색화폐"}.png`;
+    const name = `충암이_수료증_${S.demo ? "시연" : S.number + "번"}_${def().id === "micro" ? "현미경" : "녹색화폐"}.png`;
     let opened = false;
     try {
       const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
@@ -757,7 +764,7 @@
       return segs;
     });
     lines.push([{ t: "💬 나만의 추론 비법: " }, { t: String(t.secret.tip || "").trim() || "(비어 있음)", me: true }]);
-    return { subject: `🏆 5학년 ${S.number}번 탐정 · ${d.title} 수료`, lines };
+    return { subject: S.demo ? `🏆 [시연] 선생님 · ${d.title} 수료` : `🏆 5학년 ${S.number}번 탐정 · ${d.title} 수료`, lines };
   }
 
   function postText() {
@@ -863,6 +870,7 @@
 
   async function postToPadlet() {
     const t = tab();
+    if (S.demo) { toast("👩‍🏫 시연 모드에서는 패들릿에 실제로 올리지 않아요. 학생은 이 버튼으로 바로 올려요.", "ok"); return; }
     if ((t.padletPosted || 0) >= 3) { toast("패들릿에는 3번까지 올릴 수 있어요.", "err"); return; }
     const btn = $("btn-padlet-post"); if (btn) { btn.disabled = true; btn.textContent = "📌 올리는 중…"; }
     await new Promise((r) => { save(true); setTimeout(r, 300); });
@@ -879,14 +887,107 @@
     renderNote();
   }
 
+
+  /* ---------------- 👩‍🏫 선생님 시연 모드 ----------------
+     - 선생님 비밀번호로만 들어가요. 모든 미션·단서·비밀 임무·수료증을 열어 둔 상태로 설명할 수 있어요.
+     - 기록은 이 기기에만 잠깐 남고, 서버(선생님 대시보드 학생 목록)에는 올라가지 않아요. */
+  const DEMO_B = { 2: "비상구의 초록 표시를 보면 나가는 길이 있어서 안심이 됐어요", 3: "마을을 떠났던 주민들이 돌아오고 마을이 예전 모습을 되찾았기 때문이다" };
+
+  function demoProgress(full) {
+    const p = normalize({});
+    if (!full) return p;
+    ORDER.forEach((id) => {
+      const d = TABS[id], t = p.tabs[id];
+      d.missions.forEach((md) => {
+        const n = md.no, mv = t.m[n];
+        md.fields.forEach((f) => {
+          if (f.key === "a") mv.a = (md.models && md.models[0]) || "";
+          else mv[f.key] = DEMO_B[n] || "";
+        });
+        mv.st = "passed"; mv.tries = 1;
+        const sel = (md.clue.valid || []).slice(), res = {};
+        sel.forEach((k) => { res[k] = { k: "right", why: (md.clue.rightBy && md.clue.rightBy[k]) || "핵심 단서예요!" }; });
+        t.clue[n] = { sel, st: "passed", res };
+      });
+      (d.secret.quiz || []).forEach((q, i) => { t.secret["q" + (i + 1)] = q.ans; });
+      t.secret.tip = "글의 단서와 내 경험을 이어서 생각하면 드러나지 않은 내용도 짐작할 수 있어요";
+      t.secret.done = true; t.cert = true; t.certAt = now(); t._unlockNoted = true; t.active = 3;
+      t.msgs = [{ s: "bot", t: d.welcome, time: hhmm() },
+        { s: "note", t: "👩‍🏫 선생님 시연 모드 · 모든 미션과 수료증이 열려 있어요", time: hhmm() }];
+    });
+    return p;
+  }
+
+  function demoBar() {
+    endDemoBar();
+    const bar = document.createElement("div");
+    bar.id = "demo-bar";
+    bar.className = "shrink-0 bg-fuchsia-600 text-white px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold";
+    bar.innerHTML = `<span>👩‍🏫 선생님 시연 모드 · 학생 기록에는 남지 않아요</span>
+      <span class="flex flex-wrap gap-1.5">
+        <button type="button" data-demo="full" class="px-2.5 py-1 rounded-lg bg-white text-fuchsia-700">✅ 모두 열린 상태</button>
+        <button type="button" data-demo="empty" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30">🔄 처음 상태로</button>
+        <button type="button" data-demo="exit" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30">🚪 시연 끝내기</button>
+      </span>`;
+    const host = $("v-student");
+    host.insertBefore(bar, host.firstChild);
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-demo]"); if (!b) return;
+      const k = b.dataset.demo;
+      if (k === "exit") { endDemo(); return; }
+      confirmBox({ icon: k === "full" ? "✅" : "🔄", title: k === "full" ? "모두 열린 상태로 바꿀까요?" : "처음 상태로 돌릴까요?",
+        msg: k === "full" ? "미션 1·2·3, 단서 찾기, 비밀 임무, 수료증이 모두 완료된 상태가 돼요." : "학생이 처음 들어왔을 때와 똑같은 빈 화면이 돼요. 미션을 처음부터 시연할 때 써요.",
+        ok: "바꾸기", onOk: () => startDemo(k === "full", true) });
+    });
+  }
+  function endDemoBar() { const b = $("demo-bar"); if (b) b.remove(); }
+
+  function startDemo(full, keepTab) {
+    S.demo = true;
+    const tabId = keepTab && S.prog ? S.prog.tab : null;
+    let prog = demoProgress(full);
+    if (tabId) prog.tab = tabId;
+    if (!full) ORDER.forEach((id) => { prog.tabs[id].msgs = [{ s: "bot", t: TABS[id].welcome, time: hhmm() }, { s: "note", t: "👩‍🏫 선생님 시연 모드 · 처음 상태", time: hhmm() }]; });
+    try { localStorage.removeItem(DEMO_KEY); } catch (_) {}
+    demoBar();
+    enterStudent(DEMO_N, ENTRY_CODE, prog);
+    if (full) { S.note = "secret"; renderNote(); }
+  }
+
+  function endDemo() {
+    clearInterval(S.hb); endDemoBar();
+    try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_TOKEN); } catch (_) {}
+    S.demo = false; S.number = null; S.prog = null;
+    if (location.hash === "#demo") history.replaceState(null, "", location.pathname + location.search);
+    show("v-landing");
+    toast("시연을 끝냈어요. 학생 화면으로 돌아왔어요.", "ok");
+  }
+
+  async function onDemoLogin(e) {
+    e.preventDefault();
+    const pin = String($("in-demo-pin").value || "").trim();
+    const err = $("demo-err"); err.classList.add("hidden");
+    if (!pin) { err.textContent = "⚠️ 선생님 비밀번호를 써 주세요."; err.classList.remove("hidden"); return; }
+    $("btn-demo").disabled = true;
+    try {
+      const r = await Store.tVerify(pin);
+      if (!r.ok) { err.textContent = "⚠️ 비밀번호가 맞지 않아요."; err.classList.remove("hidden"); return; }
+      $("in-demo-pin").value = ""; $("f-demo").classList.add("hidden");
+      startDemo(true);
+    } catch (_) { err.textContent = "⚠️ 확인하지 못했어요. 잠시 뒤 다시 해 봐요."; err.classList.remove("hidden"); }
+    finally { $("btn-demo").disabled = false; }
+  }
+
   /* ---------------- 이벤트 ---------------- */
   function bind() {
     bindCommon();
     $("f-student").addEventListener("submit", onLogin);
+    $("btn-demo-open").addEventListener("click", () => { $("f-demo").classList.toggle("hidden"); setTimeout(() => $("in-demo-pin").focus(), 50); });
+    $("f-demo").addEventListener("submit", onDemoLogin);
 
     $("btn-logout").addEventListener("click", () => confirmBox({
       icon: "🚪", title: "나갈까요?", msg: "지금까지 한 활동은 저장되어 있어요. 다음에 번호와 코드로 이어서 할 수 있어요.", ok: "나가기",
-      onOk: () => { save(true); clearInterval(S.hb); ss.del("chungam_v2_cred"); S.number = null; S.prog = null; $("in-num").value = ""; show("v-landing"); },
+      onOk: () => { save(true); clearInterval(S.hb); ss.del("chungam_v2_cred"); endDemoBar(); S.demo = false; S.number = null; S.prog = null; $("in-num").value = ""; show("v-landing"); },
     }));
 
     $("unit-tabs").addEventListener("click", (e) => {
@@ -953,7 +1054,7 @@
       if (e.target.closest("#btn-padlet-post")) { postToPadlet(); return; }
       if (e.target.closest("#btn-padlet-open")) { openPadlet(); return; }
     });
-    addEventListener("beforeunload", () => { if (S.prog && S.number) { try { Store.save(S.number, S.code, S.prog); } catch (_) {} } });
+    addEventListener("beforeunload", () => { if (S.prog && S.number && !S.demo) { try { Store.save(S.number, S.code, S.prog); } catch (_) {} } });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.prog) refreshConfig(); });
   }
 
@@ -999,6 +1100,10 @@
     $("ai-pill").addEventListener("click", () => { if (!coachReady()) connectCoach(true); });
     $("in-num").max = NUMBERS[NUMBERS.length - 1];
     $("badge-mode").textContent = modeBadge();
+    try {
+      const until = Number(localStorage.getItem(DEMO_TOKEN) || 0);
+      if (location.hash === "#demo" && until > now()) return startDemo(true);
+    } catch (_) {}
     try {
       const cred = JSON.parse(ss.get("chungam_v2_cred") || "null");
       if (cred && cred.n) { const r = await Store.login(cred.n); if (r.ok) return enterStudent(cred.n, ENTRY_CODE, r.progress); }
