@@ -193,7 +193,9 @@
   }
   // 비밀 임무는 미션 1·2·3(224~225쪽)의 추론과 단서를 모두 마쳐야 열려요.
   const UNLOCK = [1, 2, 3];
-  const unlocked = (t) => UNLOCK.every((n) => t.m[n].st === "passed" && t.clue[n].st === "passed");
+  const unlocked = (t) => (S.demo && S.demoOpen) || UNLOCK.every((n) => t.m[n].st === "passed" && t.clue[n].st === "passed");
+  // 시연 모드(모두 열린 상태)에서는 답은 비워 둔 채 수료증 화면·버튼만 열어 둬요
+  const certShown = (t) => t.cert || (S.demo && S.demoOpen);
 
   function renderNote() {
     const t = tab();
@@ -209,7 +211,7 @@
     if (S.note === "missions") body.innerHTML = notesHtml();
     else if (S.note === "clues") body.innerHTML = cluesHtml();
     else body.innerHTML = secretHtml();
-    if (S.note === "secret" && t.cert) requestAnimationFrame(() => drawCertPreview());
+    if (S.note === "secret" && certShown(t)) requestAnimationFrame(() => drawCertPreview());
     renderFoot();
   }
 
@@ -217,7 +219,7 @@
   function renderFoot() {
     const t = tab(), foot = $("note-foot");
     let html = "";
-    if (t.cert) {
+    if (certShown(t)) {
       const posted = t.padletPosted > 0;
       const padlet = S.padletAuto
         ? `<button type="button" id="btn-padlet-post" class="py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-display text-base sm:text-lg shadow">${posted ? "📌 패들릿에 다시 올리기" : "📌 패들릿에 바로 올리기"}</button>
@@ -227,6 +229,7 @@
       const cols = 1 + (S.padletAuto ? 2 : 1) + (view ? 1 : 0);
       html = `<div class="grid gap-2" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${view}
         <button type="button" id="btn-cert-dl" class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display text-base sm:text-lg shadow">📸 수료증 사진 저장</button>${padlet}</div>`;
+      if (!t.cert && S.note === "secret") html = '<button type="button" id="btn-secret-done" class="w-full mb-2 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 text-white font-display text-lg shadow">🏆 비밀 임무 완료하고 수료증 받기</button>' + html;
     } else if (S.note === "secret" && unlocked(t)) {
       html = '<button type="button" id="btn-secret-done" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 text-white font-display text-lg shadow">🏆 비밀 임무 완료하고 수료증 받기</button>';
     }
@@ -337,7 +340,7 @@
         <p class="text-xs sm:text-sm text-gray-800 bg-white p-3 rounded-xl border border-emerald-100 leading-relaxed">${esc(q.text)}</p>
         <div class="grid grid-cols-2 gap-2">${btn("clue", "🔍 글의 단서", "bg-white border-emerald-300 text-emerald-950 hover:bg-emerald-50")}${btn("exp", "🧠 경험·지식", "bg-white border-amber-300 text-amber-950 hover:bg-amber-50")}</div>${fb}</div>`;
     }).join("");
-    const certBlock = t.cert ? certHtml() : "";
+    const certBlock = certShown(t) ? certHtml() : "";
     return `<div class="bg-white rounded-3xl border-2 border-sky-400 p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div><span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-extrabold mb-1">🔓 비밀 임무 · ${esc(d.pages)}</span>
@@ -686,7 +689,8 @@
     ctx.fillStyle = "#047857"; ctx.font = '800 26px "Noto Sans KR", sans-serif';
     ctx.fillText("💬 나만의 추론 비법", W / 2, by + 42);
     ctx.fillStyle = "#064E3B"; ctx.font = '44px "Jua", sans-serif';
-    const lines = wrapLines(ctx, `“${t.secret.tip}”`, bw - 80, 3);
+    const tipTxt = String(t.secret.tip || "").trim() || (S.demo ? "학생이 쓴 나만의 추론 비법이 여기에 들어가요" : "");
+    const lines = wrapLines(ctx, `“${tipTxt}”`, bw - 80, 3);
     const lh = 58, startY = by + 42 + 40 + (3 - lines.length) * lh / 2 + lh / 2;
     lines.forEach((l, i) => ctx.fillText(l, W / 2, startY + i * lh));
     ctx.fillStyle = "#1F2937"; ctx.font = '800 30px "Noto Sans KR", sans-serif';
@@ -726,7 +730,7 @@
   /* ---- 패들릿 ---- */
   async function refreshConfig() {
     try { const c = await Store.config(); S.padletUrl = (c && c.padletUrl) || ""; S.padletAuto = Boolean(c && c.padletAuto); } catch (_) {}
-    if (S.prog && S.note === "secret" && tab().cert) renderNote();
+    if (S.prog && S.note === "secret" && certShown(tab())) renderNote();
   }
 
   function joinFrame(f, v) {
@@ -742,7 +746,7 @@
     const after = f.after ? (/^(하는|의|\(이\))/.test(f.after) ? f.after : " " + f.after) : "";
     const out = [];
     if (f.before) out.push({ t: f.before + " " });
-    out.push({ t: val || "(비어 있음)", me: true });
+    out.push({ t: val || (S.demo ? "(학생 답)" : "(비어 있음)"), me: true });
     if (after) out.push({ t: after });
     return out;
   }
@@ -755,7 +759,7 @@
       md.fields.filter((f) => !f.label).forEach((f, k) => {
         if (k) segs.push({ t: " " });
         if (f.before === "왜냐하면") {
-          segs.push({ t: "왜냐하면 " }, { t: String(mv[f.key] || "").trim().replace(/[.!。]+$/, "") || "(비어 있음)", me: true }, { t: "." });
+          segs.push({ t: "왜냐하면 " }, { t: String(mv[f.key] || "").trim().replace(/[.!。]+$/, "") || (S.demo ? "(학생 답)" : "(비어 있음)"), me: true }, { t: "." });
         } else segs.push(...frameSegs(f, mv[f.key]));
       });
       md.fields.filter((f) => f.label && mv[f.key]).forEach((f) => {
@@ -763,7 +767,7 @@
       });
       return segs;
     });
-    lines.push([{ t: "💬 나만의 추론 비법: " }, { t: String(t.secret.tip || "").trim() || "(비어 있음)", me: true }]);
+    lines.push([{ t: "💬 나만의 추론 비법: " }, { t: String(t.secret.tip || "").trim() || (S.demo ? "(학생 답)" : "(비어 있음)"), me: true }]);
     return { subject: S.demo ? `🏆 [시연] 선생님 · ${d.title} 수료` : `🏆 5학년 ${S.number}번 탐정 · ${d.title} 수료`, lines };
   }
 
@@ -891,29 +895,13 @@
   /* ---------------- 👩‍🏫 선생님 시연 모드 ----------------
      - 선생님 비밀번호로만 들어가요. 모든 미션·단서·비밀 임무·수료증을 열어 둔 상태로 설명할 수 있어요.
      - 기록은 이 기기에만 잠깐 남고, 서버(선생님 대시보드 학생 목록)에는 올라가지 않아요. */
-  const DEMO_B = { 2: "비상구의 초록 표시를 보면 나가는 길이 있어서 안심이 됐어요", 3: "마을을 떠났던 주민들이 돌아오고 마을이 예전 모습을 되찾았기 때문이다" };
-
   function demoProgress(full) {
+    // 답은 하나도 채우지 않아요(학생이 처음 들어온 상태와 같아요). 'full'이면 잠금만 모두 풀어요.
     const p = normalize({});
-    if (!full) return p;
     ORDER.forEach((id) => {
-      const d = TABS[id], t = p.tabs[id];
-      d.missions.forEach((md) => {
-        const n = md.no, mv = t.m[n];
-        md.fields.forEach((f) => {
-          if (f.key === "a") mv.a = (md.models && md.models[0]) || "";
-          else mv[f.key] = DEMO_B[n] || "";
-        });
-        mv.st = "passed"; mv.tries = 1;
-        const sel = (md.clue.valid || []).slice(), res = {};
-        sel.forEach((k) => { res[k] = { k: "right", why: (md.clue.rightBy && md.clue.rightBy[k]) || "핵심 단서예요!" }; });
-        t.clue[n] = { sel, st: "passed", res };
-      });
-      (d.secret.quiz || []).forEach((q, i) => { t.secret["q" + (i + 1)] = q.ans; });
-      t.secret.tip = "글의 단서와 내 경험을 이어서 생각하면 드러나지 않은 내용도 짐작할 수 있어요";
-      t.secret.done = true; t.cert = true; t.certAt = now(); t._unlockNoted = true; t.active = 3;
-      t.msgs = [{ s: "bot", t: d.welcome, time: hhmm() },
-        { s: "note", t: "👩‍🏫 선생님 시연 모드 · 모든 미션과 수료증이 열려 있어요", time: hhmm() }];
+      p.tabs[id]._unlockNoted = Boolean(full);
+      p.tabs[id].msgs = [{ s: "bot", t: TABS[id].welcome, time: hhmm() },
+        { s: "note", t: full ? "👩‍🏫 선생님 시연 · 모든 단계와 수료증이 열려 있어요 (답은 비어 있어요)" : "👩‍🏫 선생님 시연 · 학생과 똑같은 처음 상태", time: hhmm() }];
     });
     return p;
   }
@@ -925,7 +913,7 @@
     bar.className = "shrink-0 bg-fuchsia-600 text-white px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold";
     bar.innerHTML = `<span>👩‍🏫 선생님 시연 모드 · 학생 기록에는 남지 않아요</span>
       <span class="flex flex-wrap gap-1.5">
-        <button type="button" data-demo="full" class="px-2.5 py-1 rounded-lg bg-white text-fuchsia-700">✅ 모두 열린 상태</button>
+        <button type="button" data-demo="full" class="px-2.5 py-1 rounded-lg bg-white text-fuchsia-800">🔓 모두 열린 상태</button>
         <button type="button" data-demo="empty" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30">🔄 처음 상태로</button>
         <button type="button" data-demo="exit" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30">🚪 시연 끝내기</button>
       </span>`;
@@ -936,28 +924,27 @@
       const k = b.dataset.demo;
       if (k === "exit") { endDemo(); return; }
       confirmBox({ icon: k === "full" ? "✅" : "🔄", title: k === "full" ? "모두 열린 상태로 바꿀까요?" : "처음 상태로 돌릴까요?",
-        msg: k === "full" ? "미션 1·2·3, 단서 찾기, 비밀 임무, 수료증이 모두 완료된 상태가 돼요." : "학생이 처음 들어왔을 때와 똑같은 빈 화면이 돼요. 미션을 처음부터 시연할 때 써요.",
+        msg: k === "full" ? "답은 비워 둔 채 비밀 임무와 수료증 화면까지 모두 열어 둬요. 정답이 화면에 나오지 않아요." : "잠금까지 학생과 똑같은 처음 상태가 돼요. 미션을 처음부터 시연할 때 써요.",
         ok: "바꾸기", onOk: () => startDemo(k === "full", true) });
     });
   }
   function endDemoBar() { const b = $("demo-bar"); if (b) b.remove(); }
 
   function startDemo(full, keepTab) {
-    S.demo = true;
+    S.demo = true; S.demoOpen = Boolean(full);
     const tabId = keepTab && S.prog ? S.prog.tab : null;
     let prog = demoProgress(full);
     if (tabId) prog.tab = tabId;
-    if (!full) ORDER.forEach((id) => { prog.tabs[id].msgs = [{ s: "bot", t: TABS[id].welcome, time: hhmm() }, { s: "note", t: "👩‍🏫 선생님 시연 모드 · 처음 상태", time: hhmm() }]; });
     try { localStorage.removeItem(DEMO_KEY); } catch (_) {}
     demoBar();
     enterStudent(DEMO_N, ENTRY_CODE, prog);
-    if (full) { S.note = "secret"; renderNote(); }
+    if (full) { S.note = "missions"; renderNote(); }
   }
 
   function endDemo() {
     clearInterval(S.hb); endDemoBar();
     try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_TOKEN); } catch (_) {}
-    S.demo = false; S.number = null; S.prog = null;
+    S.demo = false; S.demoOpen = false; S.number = null; S.prog = null;
     if (location.hash === "#demo") history.replaceState(null, "", location.pathname + location.search);
     show("v-landing");
     toast("시연을 끝냈어요. 학생 화면으로 돌아왔어요.", "ok");
@@ -987,7 +974,7 @@
 
     $("btn-logout").addEventListener("click", () => confirmBox({
       icon: "🚪", title: "나갈까요?", msg: "지금까지 한 활동은 저장되어 있어요. 다음에 번호와 코드로 이어서 할 수 있어요.", ok: "나가기",
-      onOk: () => { save(true); clearInterval(S.hb); ss.del("chungam_v2_cred"); endDemoBar(); S.demo = false; S.number = null; S.prog = null; $("in-num").value = ""; show("v-landing"); },
+      onOk: () => { save(true); clearInterval(S.hb); ss.del("chungam_v2_cred"); endDemoBar(); S.demo = false; S.demoOpen = false; S.number = null; S.prog = null; $("in-num").value = ""; show("v-landing"); },
     }));
 
     $("unit-tabs").addEventListener("click", (e) => {
